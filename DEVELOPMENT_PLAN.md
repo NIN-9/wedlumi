@@ -62,7 +62,7 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config WRANGLER_HIDE_BANNER=true npx wrangler deploy --dry-run` | Passed after adding `previews`; Wrangler accepted the config and packaged 29 assets. No deployment was performed. |
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
-GitHub Actions passed on the Preview configuration commit `d77124103317ef0807c05ff9026a19ba392bda94` in run `49015964914`. All workflow steps passed, including typecheck, lint, unit tests, production build and Playwright E2E. A later documentation-only status update is being pushed separately. No Cloudflare PR preview exists, so live route and visual checks remain unverified.
+GitHub Actions passed on the Preview configuration commit `d77124103317ef0807c05ff9026a19ba392bda94` in run `49015964914`. All workflow steps passed, including typecheck, lint, unit tests, production build and Playwright E2E. The documentation-only status update was pushed separately. No Cloudflare PR preview exists, so live route and visual checks remain unverified.
 
 ## Pull request and preview status
 
@@ -73,7 +73,7 @@ GitHub Actions passed on the Preview configuration commit `d77124103317ef0807c05
 - The Cloudflare Builds API labels its configured build token `wedlumi build token`; token permissions were not exposed for inspection. Confirm the dashboard is not using a Livskoll token and that the Wedlumi build token can run a Preview.
 - Local Wrangler is not authenticated, so it cannot directly create a Preview. A temporary empty Wedlumi Preview record created during diagnostics was deleted before any deployment; the current Preview list is empty. No production deployment was attempted.
 
-Before stage #00 can be marked ready to merge, the repository owner must inspect the Cloudflare Workers Builds PR event/Preview integration for this repository, verify the Wedlumi build token has Preview access, and trigger or restore Preview creation for commit `d77124103317ef0807c05ff9026a19ba392bda94`. Then record its URL and verify `/`, `/planera`, direct links, language switching and responsive widths. Do not merge without explicit product-owner approval.
+Before stage #00 can be marked ready to merge, the repository owner must inspect the Cloudflare Workers Builds PR event/Preview integration for this repository, verify the Wedlumi build token has Preview access, and trigger or restore Preview creation for the latest PR head. Then record its URL and verify `/`, `/planera`, direct links, language switching and responsive widths. Do not merge without explicit product-owner approval.
 
 ## Cost and external services
 
