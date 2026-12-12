@@ -7,7 +7,7 @@
 **Starting point:** latest fetched `origin/main`, commit `ba4c234f12f829effb8c19a36193ab069be7da3c`.
 
 **Feature branch:** `feat/etapp-00-foundation`.
-**Current stage status:** `BLOCKED` pending a verified Cloudflare PR preview. PR #1 is open and GitHub Actions passed on head `dcbdd820fdae1f24a7dce3e11644989f0f461739`. No merge or production deployment is authorized.
+**Current stage status:** `BLOCKED` pending a verified Cloudflare PR preview. PR #1 is open with the documentation follow-up pushed. GitHub Actions passed on the preceding implementation head; checks for the documentation-only follow-up have not appeared yet. No merge or production deployment is authorized.
 
 ## Read-only reference review
 
@@ -58,13 +58,12 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config npx wrangler deploy --dry-run` | Passed; Wrangler accepted the Workers Static Assets configuration and read the built asset directory. No deployment was performed. |
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
-GitHub Actions passed on the current PR head. The live Cloudflare PR preview remains unverified.
+GitHub Actions passed on the implementation head `dcbdd820fdae1f24a7dce3e11644989f0f461739`. No check run has appeared yet for the documentation-only follow-up. The live Cloudflare PR preview remains unverified.
 
 ## Pull request and preview status
 
 - PR #1 targets `main`: https://github.com/NIN-9/wedlumi/pull/1.
-- Current head: `dcbdd820fdae1f24a7dce3e11644989f0f461739`.
-- GitHub Actions CI passed on that head.
+- GitHub Actions CI passed on the preceding implementation head `dcbdd820fdae1f24a7dce3e11644989f0f461739`; no run has appeared yet for the documentation-only follow-up.
 - Workers Builds configuration reports PR previews enabled and uses `npx wrangler preview`, but Cloudflare has not created a build or preview for this PR. Its build list still contains only the initial failed `main` build; there is no preview record.
 - Local `wrangler whoami` reports that this environment is not authenticated, so it cannot create a separate preview from the CLI. No production deployment was attempted.
 
