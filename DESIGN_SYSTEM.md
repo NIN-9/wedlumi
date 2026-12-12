@@ -33,3 +33,11 @@ Fonts are served locally through `@fontsource` packages. The current package met
 Use editorial type, generous whitespace, clear hierarchy, deliberate asymmetry and responsive layouts. The product should feel like a personal digital wedding folio, not a generic admin panel. Use semantic HTML, keyboard reachable links and buttons, visible focus, meaningful labels, mobile navigation, and reduced-motion support.
 
 The Wedlumi product identity is a frame, not a forced wedding theme. Later customer styles may include Romantic, Classic, Wildflower, Dreamer, Rebel, Festival, Minimalist and Glamorous; these are documented future directions only and are not implemented in stage #00.
+
+## Stage #00 design review correction
+
+The public home page uses the approved two-line promise, one restrained seal asset, and three editorial product areas. The former decorative letter, rotated card, overlapping marks, infinity sign and English section markers have been removed. Product areas are explicitly marked as in development. The closing section contains one brand message and a clear link to the planning-portal design preview.
+
+The portal preview uses a wide application shell with desktop sidebar navigation and a compact wrapping mobile navigation. One shared notice explains that the view is a design preview with synthetic content; future areas are visibly disabled and marked as coming later. Functional and editorial text, accessibility labels, page titles and descriptions are localized in `src/i18n/resources.ts`. No external photographs or generated illustrations were added.
+
+Product-owner screenshots are collected in [the stage #00 visual review](docs/visual-review/etapp-00/README.md). They were captured from the local production build at desktop and mobile sizes in both languages; they are not Cloudflare live-preview captures.

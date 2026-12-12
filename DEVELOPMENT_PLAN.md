@@ -81,3 +81,24 @@ Before stage #00 can be marked ready to merge, restore outbound access from the 
 ## Cost and external services
 
 No paid service is enabled. No Supabase, Resend, domain, production secret, database or authentication service is configured in this stage. Do not change unrelated Cloudflare resources or existing project infrastructure.
+
+## Stage #00 design and UX correction — 2026-12-12
+
+This correction continues from the existing feature branch and PR #1, based on the approved brand profile 0.2. It replaces the former decorative hero collage, removes repeated English brand phrases, introduces the requested three product areas, and redesigns the portal as a wider application shell. No stage #01 features, external photography, generated illustrations, user data or new dependencies were added. Page metadata, visible copy and accessibility labels are now localized in the Swedish/English resource dictionaries. Translation-key parity is covered by a unit test.
+
+The portal has desktop sidebar navigation and wrapping mobile navigation. A single shared notice explains the design-only state and synthetic content; future areas are visibly disabled. The screenshot set under `docs/visual-review/etapp-00/` was rendered from the local production build at 1440 × 1000 and 390 × 844 in both languages. These images are review artifacts, not screenshots from Cloudflare.
+
+Local verification for this correction:
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Passed. |
+| `npm run lint` | Passed. |
+| `npm test` | Passed: 4 unit tests, including Swedish/English key parity and non-empty values. |
+| `npm run build` | Passed. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e` | Passed: 19 Chromium tests. Covers full bilingual home and portal copy, translated metadata and accessibility labels, language switching, direct routes, primary navigation, keyboard focus, console errors, and no horizontal page overflow at 320, 375, 390, 768, 1024 and 1440 px. |
+| Full-page screenshot review | Captured and reviewed for both main routes, both languages, desktop and mobile. The images are linked in the visual-review README. |
+
+The Cloudflare Preview must be confirmed against the pushed current PR-head through the deployment metadata after this correction is pushed. Live page content remains unverified from this Cloud environment: its earlier browser attempt returned `net::ERR_TUNNEL_CONNECTION_FAILED`, and `workers.dev` is not present in the environment's outbound host allowlist. Do not treat local Playwright results or matching Cloudflare commit metadata as live browser verification.
+
+**Current stage status: `BLOCKED`** pending live-preview checks on `/`, `/planera`, direct navigation, both language states and desktop/mobile layout from a browser environment with access to Workers.dev, followed by product-owner acceptance. Exact Cloudflare and GitHub results for the final pushed PR-head are recorded in the PR and delivery report. No merge or production deployment has been made, and stage #01 has not started.

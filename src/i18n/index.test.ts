@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getSavedLanguage, languageStorageKey, saveLanguage } from './index';
+import { resources } from './resources';
 
 describe('language preference', () => {
   beforeEach(() => localStorage.clear());
@@ -17,5 +18,18 @@ describe('language preference', () => {
   it('falls back to Swedish for an unsupported saved value', () => {
     localStorage.setItem(languageStorageKey, 'fr');
     expect(getSavedLanguage()).toBe('sv');
+  });
+});
+
+describe('translation resources', () => {
+  it('provide a non-empty Swedish and English value for every interface string', () => {
+    const swedishKeys = Object.keys(resources.sv.translation).sort();
+    const englishKeys = Object.keys(resources.en.translation).sort();
+
+    expect(swedishKeys).toEqual(englishKeys);
+    for (const key of swedishKeys as (keyof typeof resources.sv.translation)[]) {
+      expect(resources.sv.translation[key].trim(), `Swedish value for ${key}`).not.toBe('');
+      expect(resources.en.translation[key].trim(), `English value for ${key}`).not.toBe('');
+    }
   });
 });

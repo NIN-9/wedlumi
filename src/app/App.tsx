@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import i18n, { saveLanguage, type Language } from '../i18n';
@@ -7,39 +7,47 @@ function ArrowUpRight() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M5 19 19 5M8 5h11v11" /></svg>;
 }
 
+function usePageMetadata(titleKey: string, descriptionKey: string) {
+  const { t, i18n: currentI18n } = useTranslation();
+
+  useEffect(() => {
+    document.documentElement.lang = currentI18n.resolvedLanguage?.startsWith('en') ? 'en' : 'sv';
+    document.title = t(titleKey);
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    description?.setAttribute('content', t(descriptionKey));
+  }, [currentI18n.resolvedLanguage, descriptionKey, t, titleKey]);
+}
+
 function LanguageSwitch() {
   const { t } = useTranslation();
-  const [language, setLanguage] = useState<Language>(i18n.language.startsWith('en') ? 'en' : 'sv');
+  const currentLanguage: Language = (i18n.resolvedLanguage ?? i18n.language).startsWith('en') ? 'en' : 'sv';
 
   async function changeLanguage(next: Language) {
-    setLanguage(next);
     saveLanguage(next);
     await i18n.changeLanguage(next);
-    document.documentElement.lang = next;
   }
 
   return (
-    <div className="language-switch" aria-label={t('languageLabel')}>
-      <button type="button" aria-pressed={language === 'sv'} onClick={() => void changeLanguage('sv')}>SV</button>
+    <div className="language-switch" role="group" aria-label={t('languageLabel')}>
+      <button type="button" aria-pressed={currentLanguage === 'sv'} onClick={() => void changeLanguage('sv')}>SV</button>
       <span aria-hidden="true">/</span>
-      <button type="button" aria-pressed={language === 'en'} onClick={() => void changeLanguage('en')}>EN</button>
+      <button type="button" aria-pressed={currentLanguage === 'en'} onClick={() => void changeLanguage('en')}>EN</button>
     </div>
   );
 }
 
 function Header() {
   const { t } = useTranslation();
-  const { pathname } = useLocation();
-  const onHome = pathname === '/';
+  const onHome = useLocation().pathname === '/';
 
   return (
     <header className="site-header">
-      <Link to="/" className="brand-link" aria-label="Wedlumi — startsida">
+      <Link to="/" className="brand-link" aria-label={t('homeLink')}>
         <img src="/brand/wedlumi-wordmark.svg" alt="Wedlumi" />
       </Link>
-      <nav className="main-nav" aria-label={t('brand')}>
-        {onHome ? <a href="#story">{t('navStory')}</a> : <Link to="/">{t('portalBack')}</Link>}
-        <Link className="nav-preview" to="/planera">{t('navPreview')}</Link>
+      <nav className="main-nav" aria-label={t('mainNavigation')}>
+        {onHome ? <a href="#story">{t('navStory')}</a> : <Link to="/">{t('navHome')}</Link>}
+        {onHome && <Link className="nav-preview" to="/planera">{t('navPreview')}</Link>}
       </nav>
       <LanguageSwitch />
     </header>
@@ -53,6 +61,14 @@ function Footer() {
 
 function HomePage() {
   const { t } = useTranslation();
+  usePageMetadata('homeMetaTitle', 'homeMetaDescription');
+
+  const productAreas = [
+    { number: '01', title: t('areaPlanningTitle'), description: t('areaPlanningBody') },
+    { number: '02', title: t('areaGuestsTitle'), description: t('areaGuestsBody') },
+    { number: '03', title: t('areaPersonalTitle'), description: t('areaPersonalBody') },
+  ];
+
   return (
     <>
       <Header />
@@ -60,7 +76,7 @@ function HomePage() {
         <section className="hero" aria-labelledby="home-title">
           <div className="hero-copy">
             <p className="eyebrow">{t('homeEyebrow')}</p>
-            <h1 id="home-title">{t('homeTitle')}</h1>
+            <h1 id="home-title" aria-label={`${t('homeTitleFirst')} ${t('homeTitleSecond')}`}><span>{t('homeTitleFirst')}</span><span>{t('homeTitleSecond')}</span></h1>
             <p className="hero-lead">{t('homeLead')}</p>
             <div className="hero-actions">
               <Link className="button button-dark" to="/planera">{t('homePrimary')} <ArrowUpRight /></Link>
@@ -68,31 +84,34 @@ function HomePage() {
             </div>
           </div>
           <div className="hero-art" aria-hidden="true">
-            <div className="art-paper"><img src="/brand/wedlumi-seal.svg" alt="" /><span>W</span><i>∞</i></div>
-            <p>{t('promise')}</p>
+            <div className="seal-field"><img src="/brand/wedlumi-seal.svg" alt="" /></div>
           </div>
-          <div className="hero-caption"><span>01</span><span>—</span><span>THE BEGINNING</span></div>
         </section>
 
         <section className="story-section" id="story" aria-labelledby="story-title">
-          <div className="section-index">I <span>—</span> {t('promise')}</div>
-          <div className="story-copy">
-            <p className="eyebrow">{t('closing')}</p>
+          <div className="story-heading">
             <h2 id="story-title">{t('storyTitle')}</h2>
-            <p>{t('storyBody')}</p>
           </div>
-          <div className="story-note">
-            <h3>{t('noteTitle')}</h3>
-            <p>{t('noteBody')}</p>
+          <div className="product-areas" role="region" aria-label={t('productAreasLabel')}>
+            <p className="availability-note">{t('featureAvailability')}</p>
+            <ol className="product-area-list">
+              {productAreas.map((area) => (
+                <li className="product-area" key={area.number}>
+                  <span className="area-number" aria-hidden="true">{area.number}</span>
+                  <div>
+                    <h3>{area.title}</h3>
+                    <p>{area.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
         <section className="closing-section" aria-labelledby="closing-title">
-          <div className="closing-mark"><img src="/brand/wedlumi-monogram.svg" alt="" /></div>
-          <p className="eyebrow">{t('closing')}</p>
-          <h2 id="closing-title">{t('promise')}</h2>
+          <h2 id="closing-title">{t('closingTitle')}</h2>
           <p>{t('closingBody')}</p>
-          <Link className="text-link" to="/planera">{t('homePrimary')} <ArrowUpRight /></Link>
+          <Link className="text-link" to="/planera">{t('previewLink')} <ArrowUpRight /></Link>
         </section>
       </main>
       <Footer />
@@ -102,51 +121,67 @@ function HomePage() {
 
 function PortalPreview() {
   const { t } = useTranslation();
-  const sampleDays = [t('sampleDayOne'), t('sampleDayTwo'), t('sampleDayThree')];
+  usePageMetadata('portalMetaTitle', 'portalMetaDescription');
+  const sampleDays = [
+    { date: t('sampleDateOne'), dateTime: '2027-06-11', title: t('sampleDayOne'), time: t('sampleTimeOne'), timeDateTime: '2027-06-11T17:00' },
+    { date: t('sampleDateTwo'), dateTime: '2027-06-12', title: t('sampleDayTwo'), time: t('sampleTimeTwo'), timeDateTime: '2027-06-12T15:00' },
+    { date: t('sampleDateThree'), dateTime: '2027-06-13', title: t('sampleDayThree'), time: t('sampleTimeThree'), timeDateTime: '2027-06-13T11:00' },
+  ];
+  const futureAreas = [t('portalNavPlan'), t('portalNavGuests'), t('portalNavBudget')];
+
   return (
     <>
       <Header />
-      <main className="portal-page">
-        <div className="portal-heading">
-          <p className="eyebrow">{t('previewBadge')}</p>
-          <h1>{t('portalTitle')}</h1>
-          <p>{t('portalIntro')}</p>
-        </div>
-        <div className="preview-warning" role="note">
-          <span className="preview-dot" aria-hidden="true" />
-          <p>{t('previewNotice')}</p>
-        </div>
-        <div className="portal-frame">
-          <aside className="portal-sidebar" aria-label={t('portalTitle')}>
-            <img className="portal-monogram" src="/brand/wedlumi-monogram.svg" alt="" />
-            <p className="sidebar-label">WEDLUMI</p>
-            <nav aria-label={t('portalTitle')}>
-              <span className="sidebar-item active" aria-current="page">{t('portalNavOverview')}</span>
-              <span className="sidebar-item muted">{t('portalNavPlan')}</span>
-              <span className="sidebar-item muted">{t('portalNavGuests')}</span>
-              <span className="sidebar-item muted">{t('portalNavBudget')}</span>
-            </nav>
-            <span className="sidebar-preview">{t('sampleStatus')}</span>
-          </aside>
-          <section className="portal-content" aria-labelledby="sample-title">
-            <div className="portal-content-head">
-              <p className="eyebrow">{t('sampleLabel')}</p>
-              <span className="example-stamp">{t('sampleStatus')}</span>
-            </div>
-            <h2 id="sample-title">{t('sampleTitle')}</h2>
-            <p className="portal-intro">{t('sampleBody')}</p>
-            <div className="day-list" aria-label={t('sampleStatus')}>
-              {sampleDays.map((day, index) => (
-                <div className="day-row" key={day}>
-                  <span className="day-number">0{index + 1}</span>
-                  <span>{day}</span>
-                  <span className="day-line" aria-hidden="true" />
-                  <span className="day-status">{t('sampleStatus')}</span>
-                </div>
+      <main className="portal-shell">
+        <aside className="portal-sidebar">
+          <div className="sidebar-heading">
+            <p className="eyebrow">{t('portalWorkspace')}</p>
+            <h1>{t('portalTitle')}</h1>
+          </div>
+          <nav aria-label={t('portalNavigation')}>
+            <ul className="portal-nav-list">
+              <li><span className="sidebar-item active" aria-current="page">{t('portalNavOverview')}</span></li>
+              {futureAreas.map((area) => (
+                <li key={area}>
+                  <span className="sidebar-item disabled" aria-disabled="true">
+                    <span>{area}</span><span className="coming-soon">{t('comingSoon')}</span>
+                  </span>
+                </li>
               ))}
+            </ul>
+          </nav>
+          <p className="sidebar-stage">{t('portalStage')}</p>
+        </aside>
+
+        <section className="portal-main" aria-labelledby="portal-overview-title">
+          <h2 id="portal-overview-title">{t('sampleTitle')}</h2>
+          <p className="portal-intro">{t('sampleBody')}</p>
+
+          <div className="preview-warning" role="note">
+            <span className="preview-dot" aria-hidden="true" />
+            <p>{t('previewNotice')}</p>
+          </div>
+
+          <section className="agenda" aria-labelledby="agenda-title">
+            <div className="agenda-heading">
+              <div>
+                <p className="eyebrow">{t('sampleLabel')}</p>
+                <h3 id="agenda-title">{t('agendaTitle')}</h3>
+              </div>
+              <span className="agenda-period">{t('agendaPeriod')}</span>
             </div>
+            <ol className="day-list">
+              {sampleDays.map((day, index) => (
+                <li className="day-row" key={day.dateTime}>
+                  <span className="day-number" aria-hidden="true">0{index + 1}</span>
+                  <time className="day-date" dateTime={day.dateTime}>{day.date}</time>
+                  <span className="day-name">{day.title}</span>
+                  <time className="day-time" dateTime={day.timeDateTime}>{day.time}</time>
+                </li>
+              ))}
+            </ol>
           </section>
-        </div>
+        </section>
       </main>
       <Footer />
     </>
@@ -155,7 +190,8 @@ function PortalPreview() {
 
 function NotFound() {
   const { t } = useTranslation();
-  return <><Header /><main className="not-found"><p className="eyebrow">404</p><h1>{t('notFoundTitle')}</h1><p>{t('notFoundBody')}</p><Link className="button button-dark" to="/">{t('notFoundAction')}</Link></main><Footer /></>;
+  usePageMetadata('notFoundMetaTitle', 'notFoundMetaDescription');
+  return <><Header /><main className="not-found"><p className="eyebrow">{t('notFoundCode')}</p><h1>{t('notFoundTitle')}</h1><p>{t('notFoundBody')}</p><Link className="button button-dark" to="/">{t('notFoundAction')}</Link></main><Footer /></>;
 }
 
 export function App() {
