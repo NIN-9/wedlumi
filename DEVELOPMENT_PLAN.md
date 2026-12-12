@@ -37,9 +37,9 @@ Workflow `.github/workflows/ci.yml` runs `npm ci`, type checking, lint, Vitest, 
 
 Read-only inspection of the Workers Builds configuration confirmed the GitHub repository, production branch `main`, auto-build enabled, PR previews enabled, root directory `/`, build command `npm run build`, production deploy command `npx wrangler deploy` and preview deploy command `npx wrangler preview`. Current Cloudflare API state shows the `wedlumi` Worker, its production trigger scoped only to `main`, a Wedlumi-labelled build token, no Preview records and only the original failed `main` build. No Livskoll or Framtal resources were changed. `wrangler.jsonc` targets the `wedlumi` Worker with static assets in `dist`, SPA fallback, Workers.dev preview URLs and the current `previews` configuration block.
 
-Wrangler is pinned to 4.173.1, above the 4.135.0 minimum required for Worker Previews. Its installed CLI includes `wrangler preview`; `wrangler.jsonc` now declares `"previews": {}`. The Cloudflare Builds configuration already reports PR previews enabled and uses `npx wrangler preview`, with `main` and `npx wrangler deploy` retained for production. The current PR had not produced a preview before this config update. Push the config change on the existing feature branch, then confirm Cloudflare creates a Preview for the resulting PR head. Verify that the preview is distinct from production and test the requested routes and responsive states. Feature builds must not deploy the production Worker.
+Wrangler is pinned to 4.173.1, above the 4.135.0 minimum required for Worker Previews. Its installed CLI includes `wrangler preview`; `wrangler.jsonc` now declares `"previews": {}`. The Cloudflare Builds configuration already reports PR previews enabled and uses `npx wrangler preview`, with `main` and `npx wrangler deploy` retained for production. The config change was pushed on the existing feature branch, but Cloudflare still has not registered a Preview or a build for the PR. The live preview and route checks are blocked on the Workers Builds integration. Feature builds must not deploy the production Worker.
 
-References: [Worker Previews setup](https://developers.cloudflare.com/workers/previews/get-started/), [Workers Builds branch configuration](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/), and the installed Wrangler 4.173.1 `config-schema.json` and `wrangler preview --help` output. The docs endpoint was unavailable from this environment; the configuration block and command support were verified against the installed package.
+References: [Worker Previews setup](https://developers.cloudflare.com/workers/previews/get-started/), [Workers Builds branch configuration](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/), and the installed Wrangler 4.173.1 `config-schema.json` and `wrangler preview --help` output. The docs site could not be fetched in this network-restricted environment; configuration and CLI support were verified against the installed package. Preview URLs are public unless access control is configured.
 
 Production settings: branch `main`; build `npm run build`; deploy `npx wrangler deploy`; root `/`. Do not merge to resolve the existing initial `package.json` failure on `main`. Production code deployment is allowed only after an accepted merge. After merge, verify the deployment and direct routes on `https://wedlumi.nin9.workers.dev`.
 
@@ -57,19 +57,23 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | `npm test` | Passed: 3 unit tests. |
 | `npm run build` | Passed. |
 | `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e` | Passed: 12 Chromium tests against Vite's production preview server. Covers direct routes, language persistence, keyboard focus, and no horizontal overflow at 320, 375, 390, 768 and 1440 px in Swedish and English. |
-| `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config npx wrangler deploy --dry-run` | Passed after adding `previews`; Wrangler accepted the config and packaged 29 assets. No deployment was performed. |
+| `npx wrangler --version` | Passed: 4.173.1, above the 4.135.0 Worker Previews minimum. |
+| `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config WRANGLER_HIDE_BANNER=true npx wrangler preview --help` | Passed; the installed CLI provides the current Preview command and options. A remote deployment cannot be created from this environment because Wrangler is not authenticated. |
+| `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config WRANGLER_HIDE_BANNER=true npx wrangler deploy --dry-run` | Passed after adding `previews`; Wrangler accepted the config and packaged 29 assets. No deployment was performed. |
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
-GitHub Actions passed on `65c8ccb1b6c0923180723294cc60761ff4bd9a11` (run `49014658173`), as reported by the product owner. CI for the new Preview config commit must be verified after push. The live Cloudflare PR preview remains unverified.
+GitHub Actions passed on the Preview configuration commit `d77124103317ef0807c05ff9026a19ba392bda94` in run `49015964914`. All workflow steps passed, including typecheck, lint, unit tests, production build and Playwright E2E. A later documentation-only status update is being pushed separately. No Cloudflare PR preview exists, so live route and visual checks remain unverified.
 
 ## Pull request and preview status
 
 - PR #1 targets `main`: https://github.com/NIN-9/wedlumi/pull/1.
-- CI passed on the incoming head `65c8ccb1b6c0923180723294cc60761ff4bd9a11` in run `49014658173`; verify CI for the new head after push.
-- Workers Builds reports PR previews enabled, uses `npx wrangler preview`, and keeps its production trigger on `main` with `npx wrangler deploy`. Before this update, no PR Preview existed and only the original failed `main` build was recorded.
-- Local Wrangler is not authenticated, so it cannot directly create a Preview from this environment. Workers Builds must create the Preview on the pushed PR update. No production deployment was attempted.
+- Preview configuration commit: `d77124103317ef0807c05ff9026a19ba392bda94`.
+- GitHub Actions run `49015964914` passed on that commit; the Quality checks job reports all steps successful, including Playwright E2E.
+- Workers Builds reports PR previews enabled and uses `npx wrangler preview`; production is still `main` with `npm run build` and `npx wrangler deploy`. After the feature-branch push, Cloudflare still listed zero Preview records and only the original failed `main` build. The registered production trigger still includes only `main`.
+- The Cloudflare Builds API labels its configured build token `wedlumi build token`; token permissions were not exposed for inspection. Confirm the dashboard is not using a Livskoll token and that the Wedlumi build token can run a Preview.
+- Local Wrangler is not authenticated, so it cannot directly create a Preview. A temporary empty Wedlumi Preview record created during diagnostics was deleted before any deployment; the current Preview list is empty. No production deployment was attempted.
 
-Before stage #00 can be marked ready to merge, verify a Cloudflare Preview for the new PR head, then validate the live site. If no Preview is created, the repository owner must investigate the Workers Builds PR event/Preview integration and confirm the Wedlumi build token has the required access. Do not merge without explicit product-owner approval.
+Before stage #00 can be marked ready to merge, the repository owner must inspect the Cloudflare Workers Builds PR event/Preview integration for this repository, verify the Wedlumi build token has Preview access, and trigger or restore Preview creation for commit `d77124103317ef0807c05ff9026a19ba392bda94`. Then record its URL and verify `/`, `/planera`, direct links, language switching and responsive widths. Do not merge without explicit product-owner approval.
 
 ## Cost and external services
 
