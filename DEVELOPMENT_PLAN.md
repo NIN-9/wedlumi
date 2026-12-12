@@ -7,7 +7,7 @@
 **Starting point:** latest fetched `origin/main`, commit `ba4c234f12f829effb8c19a36193ab069be7da3c`.
 
 **Feature branch:** `feat/etapp-00-foundation`.
-**Current stage status:** implementation and local verification complete; PR and Cloudflare preview review remain. No merge or production deployment is authorized.
+**Current stage status:** `BLOCKED` at remote delivery. Implementation and local verification are complete; the GitHub integration must be granted repository write access before a PR and Cloudflare preview can be created. No merge or production deployment is authorized.
 
 ## Read-only reference review
 
@@ -59,6 +59,10 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
 The GitHub Actions result and live Cloudflare PR preview remain separate checks and are recorded after the pull request is available.
+
+## Remote delivery blocker
+
+The local commit is complete, but `git push -u origin feat/etapp-00-foundation` was denied with HTTP 403 for GitHub login `NIN-9`. The GitHub API also denied creation of the Git tree with HTTP 403 (`Resource not accessible by integration`). No remote feature branch or pull request was created. Add `NIN-9/wedlumi` to the connected GitHub installation's repository access, then verify permission and push this branch. GitHub Actions and the PR-specific Cloudflare preview have not run.
 
 ## Cost and external services
 
