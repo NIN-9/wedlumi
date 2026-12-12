@@ -32,7 +32,7 @@ The Playwright suite covers direct navigation, language switching and storage, n
 
 ## Cloudflare
 
-Cloudflare Workers Builds is connected to this repository. The intended settings are documented in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). `wrangler.jsonc` serves the Vite `dist` output as static assets and applies an SPA fallback for direct routes. Deploy production only from `main` after an accepted merge. Branch previews must use a separate preview deployment and must not replace the production worker.
+Cloudflare Workers Builds is connected to this repository. The intended settings are documented in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). `wrangler.jsonc` serves the Vite `dist` output as static assets, applies an SPA fallback for direct routes, and declares Worker Preview configuration. Use the `npx wrangler preview` build command for branch previews. Deploy production only from `main` after an accepted merge; preview deployments must not replace production.
 
 ## Project documents
 
