@@ -7,7 +7,7 @@
 **Starting point:** latest fetched `origin/main`, commit `ba4c234f12f829effb8c19a36193ab069be7da3c`.
 
 **Feature branch:** `feat/etapp-00-foundation`.
-**Current stage status:** `BLOCKED` at remote delivery. Implementation and local verification are complete; the GitHub integration must be granted repository write access before a PR and Cloudflare preview can be created. No merge or production deployment is authorized.
+**Current stage status:** `BLOCKED` pending a verified Cloudflare PR preview. PR #1 is open and GitHub Actions passed on head `dcbdd820fdae1f24a7dce3e11644989f0f461739`. No merge or production deployment is authorized.
 
 ## Read-only reference review
 
@@ -37,7 +37,7 @@ Workflow `.github/workflows/ci.yml` runs `npm ci`, type checking, lint, Vitest, 
 
 Read-only inspection of the Workers Builds configuration confirmed the GitHub repository, production branch `main`, auto-build enabled, PR previews enabled, root directory `/`, build command `npm run build`, production deploy command `npx wrangler deploy` and preview deploy command `npx wrangler preview`. `wrangler.jsonc` targets the `wedlumi` Worker with static assets in `dist`, SPA fallback and Workers.dev preview URLs. The current Worker inventory reports a dashboard-template deployment with no static assets; it is not the stage #00 app and was not changed.
 
-Configure Cloudflare Workers Builds branch/PR builds to produce a separate preview deployment. The Wrangler config enables Workers.dev preview URLs. Verify in Cloudflare that each PR preview tracks the current PR head and that its URL/deployment is separate from production. Feature builds must not deploy the `wedlumi` production worker. Exact dashboard controls can vary by current Cloudflare account UI; if they require owner access, the owner must enable PR previews for the repository and share the preview URL for verification.
+Workers Builds reports PR previews enabled and the Wrangler config enables Workers.dev preview URLs. The current PR has not produced a build or preview, so this remains an infrastructure blocker. The repository owner needs to investigate the missing PR trigger in Cloudflare and provide a preview that tracks the current PR head. Verify that the preview is separate from production. Feature builds must not deploy the `wedlumi` production worker.
 
 Production settings: branch `main`; build `npm run build`; deploy `npx wrangler deploy`; root `/`. Do not merge to resolve the existing initial `package.json` failure on `main`. Production code deployment is allowed only after an accepted merge. After merge, verify the deployment and direct routes on `https://wedlumi.nin9.workers.dev`.
 
@@ -58,11 +58,17 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config npx wrangler deploy --dry-run` | Passed; Wrangler accepted the Workers Static Assets configuration and read the built asset directory. No deployment was performed. |
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
-The GitHub Actions result and live Cloudflare PR preview remain separate checks and are recorded after the pull request is available.
+GitHub Actions passed on the current PR head. The live Cloudflare PR preview remains unverified.
 
-## Remote delivery blocker
+## Pull request and preview status
 
-The local commit is complete, but `git push -u origin feat/etapp-00-foundation` was denied with HTTP 403 for GitHub login `NIN-9`. The GitHub API also denied creation of the Git tree with HTTP 403 (`Resource not accessible by integration`). No remote feature branch or pull request was created. Add `NIN-9/wedlumi` to the connected GitHub installation's repository access, then verify permission and push this branch. GitHub Actions and the PR-specific Cloudflare preview have not run.
+- PR #1 targets `main`: https://github.com/NIN-9/wedlumi/pull/1.
+- Current head: `dcbdd820fdae1f24a7dce3e11644989f0f461739`.
+- GitHub Actions CI passed on that head.
+- Workers Builds configuration reports PR previews enabled and uses `npx wrangler preview`, but Cloudflare has not created a build or preview for this PR. Its build list still contains only the initial failed `main` build; there is no preview record.
+- Local `wrangler whoami` reports that this environment is not authenticated, so it cannot create a separate preview from the CLI. No production deployment was attempted.
+
+Before stage #00 can be marked ready to merge, the repository owner needs to resolve why the configured Cloudflare PR preview was not triggered, then verify a preview for the current PR head. Do not merge without explicit product-owner approval.
 
 ## Cost and external services
 
