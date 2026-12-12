@@ -7,7 +7,7 @@
 **Starting point:** latest fetched `origin/main`, commit `ba4c234f12f829effb8c19a36193ab069be7da3c`.
 
 **Feature branch:** `feat/etapp-00-foundation`.
-**Current stage status:** `BLOCKED` pending live browser verification of the Cloudflare Preview. PR #1 is open. A Preview build completed for the feature branch and GitHub Actions passed on the trigger commit. No merge or production deployment is authorized.
+**Current stage status:** `BLOCKED` pending live browser verification of the Cloudflare Preview. PR #1 is open. The active Preview deployment and GitHub Actions both pass for the verified branch revision. No merge or production deployment is authorized.
 
 ## Read-only reference review
 
@@ -37,7 +37,7 @@ Workflow `.github/workflows/ci.yml` runs `npm ci`, type checking, lint, Vitest, 
 
 Workers Builds is connected to the Wedlumi GitHub repository, with production branch `main`, auto-build and PR previews enabled, root `/`, build command `npm run build`, production command `npx wrangler deploy` and preview command `npx wrangler preview`. The production trigger still targets only `main`. The feature branch Preview is now registered and deployed. The Worker subdomain settings are `enabled: false` and `previews_enabled: true`, which exposes Preview URLs while leaving the production workers.dev route off. No Livskoll or Framtal resources were changed. `wrangler.jsonc` targets the `wedlumi` Worker with static assets in `dist`, SPA fallback, Workers.dev preview URLs and the current `previews` configuration block.
 
-Wrangler is pinned to 4.173.1, above the 4.135.0 minimum required for Worker Previews. Its installed CLI includes `wrangler preview`; `wrangler.jsonc` declares `"previews": {}`. A no-op commit on the existing feature branch triggered the Cloudflare Preview build. It completed successfully for that commit and produced the preview URL below. The Cloud browser could not load the URL because the environment returned `net::ERR_TUNNEL_CONNECTION_FAILED`; do not treat deployment metadata as a substitute for live page verification. Feature builds must not deploy the production Worker.
+Wrangler is pinned to 4.173.1, above the 4.135.0 minimum required for Worker Previews. Its installed CLI includes `wrangler preview`; `wrangler.jsonc` declares `"previews": {}`. A no-op commit on the existing feature branch triggered the Cloudflare Preview build. The Preview URL is `https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev`; the latest build and deployment metadata match the branch's current verified commit. The Cloud browser could not load the URL because the environment returned `net::ERR_TUNNEL_CONNECTION_FAILED`; do not treat deployment metadata as a substitute for live page verification. Feature builds must not deploy the production Worker.
 
 References: [Worker Previews setup](https://developers.cloudflare.com/workers/previews/get-started/), [Workers Builds branch configuration](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/), and the installed Wrangler 4.173.1 `config-schema.json` and `wrangler preview --help` output. The docs site could not be fetched in this network-restricted environment; configuration and CLI support were verified against the installed package. Preview URLs are public unless access control is configured.
 
@@ -60,18 +60,18 @@ Record implementation, automated tests, rendered UI review, PR preview, owner ac
 | `npx wrangler --version` | Passed: 4.173.1, above the 4.135.0 Worker Previews minimum. |
 | `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config WRANGLER_HIDE_BANNER=true npx wrangler preview --help` | Passed; the installed CLI provides the current Preview command and options. A remote deployment cannot be created from this environment because Wrangler is not authenticated. |
 | `XDG_CONFIG_HOME=/tmp/wedlumi-cloudflare-config WRANGLER_HIDE_BANNER=true npx wrangler deploy --dry-run` | Passed after adding `previews`; Wrangler accepted the config and packaged 29 assets. No deployment was performed. |
-| Cloudflare Workers Builds Preview | Build `abd52111-fe1e-41f7-89a4-285fd957b2ef` completed successfully for commit `3a7872dff4309b45b5198b8748db794426978808`; build logs show the `3a7872d` tag, branch and Preview deployment. |
-| Preview address and source | `https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev`; Worker Preview API lists an active URL and deployment for the same branch/tag. Browser content check blocked by this environment's network tunnel. |
+| Cloudflare Workers Builds Preview | Build `3f706953-856c-4b38-a3a0-051fdfed58ef` completed successfully for commit `80b8112a26abcf63c59578e2fe84f94c111d86f8`; logs and deployment annotation show the matching `80b8112` tag. |
+| Preview address and source | `https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev`; Worker Preview API lists an active URL and latest deployment for that branch/commit. Browser content check blocked by this environment's network tunnel. |
 | Rendered UI review | Home and planning preview inspected at 1440 px and 390 px. No clipping or overflow observed. |
 
-GitHub Actions passed on the Preview-trigger commit `3a7872dff4309b45b5198b8748db794426978808` in run `49017281075`. All workflow steps passed, including typecheck, lint, unit tests, production build and Playwright E2E (12 tests). The CI suite verifies local routes and responsive widths; live browser checks on the Cloudflare Preview remain blocked by outbound tunnel access from this environment.
+GitHub Actions passed on the Preview-updated commit `80b8112a26abcf63c59578e2fe84f94c111d86f8` in run `49017856466`. All workflow steps passed, including typecheck, lint, unit tests, production build and Playwright E2E (12 tests). The CI suite verifies local routes and responsive widths; live browser checks on the Cloudflare Preview remain blocked by outbound tunnel access from this environment.
 
 ## Pull request and preview status
 
 - PR #1 targets `main`: https://github.com/NIN-9/wedlumi/pull/1.
-- Preview-trigger commit: `3a7872dff4309b45b5198b8748db794426978808`.
-- Cloudflare Preview build `abd52111-fe1e-41f7-89a4-285fd957b2ef` completed successfully. Its `build_trigger_metadata.commit_hash`, branch and `workers/tag` deployment annotation match the trigger commit. Preview URL: https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev.
-- GitHub Actions run `49017281075` passed on the trigger commit; every Quality checks step passed, including Playwright E2E.
+- Current verified branch revision: `80b8112a26abcf63c59578e2fe84f94c111d86f8`.
+- Cloudflare Preview build `3f706953-856c-4b38-a3a0-051fdfed58ef` completed successfully. Its `build_trigger_metadata.commit_hash`, branch and `workers/tag` deployment annotation match that revision. Preview URL: https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev.
+- GitHub Actions run `49017856466` passed on the same revision; every Quality checks step passed, including Playwright E2E.
 - Workers Builds remains configured for production branch `main` and `npx wrangler deploy`. The Worker subdomain setting keeps the production route disabled and enables Preview URLs only. No production deployment was attempted.
 - The Cloud browser returned `net::ERR_TUNNEL_CONNECTION_FAILED` when opening the preview. The page could not be visually inspected or tested for home, `/planera`, direct navigation, language switching or responsive layout in this environment. No workaround was attempted.
 - The Cloudflare Builds API labels the configured build token `wedlumi build token`; token permissions were not exposed for inspection. The Cloudflare Preview URL is public unless access control is configured.
