@@ -15,5 +15,6 @@
 - Center and slightly enlarge the existing approved seal image without editing its SVG asset; add image-box centering assertions at mobile, tablet and desktop widths.
 - Add full-page tablet screenshots for both pages and languages; document that no print-specific CSS or PDF export feature exists and that print-media layout emulation was checked at all required widths.
 - Record the product owner's 2026-12-14 decision to use Neon PostgreSQL for Wedlumi, with Neon Auth (Better Auth) pending stage #01 validation. No Neon project, integration, dependency or paid service was added.
+- Cloudflare Preview build `15211466-9dee-4f26-ab4c-487c2780fa3f` and deployment `655c8562-3421-4a4e-b3c4-ff23cb45b878` succeeded for revision `bcdfc5b1e69d7e68a7b6f736c94180843a00e680`; GitHub Actions run `49271119314` passed on the same revision. Live page content remains unverified because this browser environment cannot reach Workers.dev.
 
 This work is not merged, deployed or production-verified until those events are separately confirmed.

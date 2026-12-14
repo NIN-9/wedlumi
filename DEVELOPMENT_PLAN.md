@@ -125,4 +125,13 @@ Local verification after the correction:
 | Print-media layout emulation | Passed at all six widths for both languages; no application PDF-export feature exists. |
 | Full-page screenshot review | Captured and inspected at desktop, tablet and mobile sizes for both routes and both languages. |
 
-The latest `git`/PR head, GitHub Actions run and Cloudflare Preview deployment must be recorded here after the final push. Deployment metadata can confirm the build revision and address, but the live Preview content still requires a browser with Workers.dev access. The existing Cloud environment previously returned `net::ERR_TUNNEL_CONNECTION_FAILED` and does not allow outbound access to `workers.dev`; do not use local screenshots or matching deployment metadata as a substitute. Keep delivery status `BLOCKED` until `/`, `/planera`, direct links, language switching and responsive layout are verified in the actual Preview and product-owner acceptance is recorded. Do not merge, deploy production, enable paid services, or begin stage #01.
+## Latest pushed verification snapshot
+
+- Branch: `feat/etapp-00-foundation`; current verified code/doc revision: `bcdfc5b1e69d7e68a7b6f736c94180843a00e680`.
+- PR #1 remains open and mergeable: https://github.com/NIN-9/wedlumi/pull/1.
+- GitHub Actions run [49271119314](https://github.com/NIN-9/wedlumi/actions/runs/49271119314) passed on this head. Typecheck, lint, unit tests, production build, Playwright installation and E2E all completed successfully.
+- Cloudflare Workers Builds build `15211466-9dee-4f26-ab4c-487c2780fa3f` completed successfully for this exact commit and `feat/etapp-00-foundation`, with `npm run build` and `npx wrangler preview`.
+- Latest Preview deployment: `655c8562-3421-4a4e-b3c4-ff23cb45b878`, tag `bcdfc5b`, address https://655c8562-wedlumi.nin9.workers.dev. Branch Preview URL: https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev. Cloudflare deployment metadata matches the pushed head; that metadata does not verify rendered page content.
+- The Cloud browser environment cannot reach `workers.dev` (previous result: `net::ERR_TUNNEL_CONNECTION_FAILED`; the host is outside its outbound allowlist). Live checks of `/`, `/planera`, direct links, both language states and responsive layout therefore remain blocked. Local Playwright and local screenshots are not substitutes for that live check.
+
+Keep delivery status `BLOCKED` until the actual Preview content is checked in a browser with Workers.dev access and product-owner acceptance is recorded. Production remains on `main` with `npx wrangler deploy`; no merge, production deployment, paid service activation, unrelated-resource change or stage #01 work has occurred.
