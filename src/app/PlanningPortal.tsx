@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { auth, captureInviteFromFragment, clearPendingInvite } from '../auth/client';
@@ -125,25 +125,37 @@ export function PlanningPortal() {
   const [busy, setBusy] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(() => captureInviteFromFragment());
   const [inviteUrl, setInviteUrl] = useState('');
+  const [profileOwnerId, setProfileOwnerId] = useState('');
+  const previousUserId = useRef<string | null>(null);
   const selected = useMemo(() => weddings.find((wedding) => wedding.id === selectedId) ?? null, [selectedId, weddings]);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (initialDisplayName = '') => {
     const [profileResult, weddingResult] = await Promise.all([
-      api<{ profile: Profile }>('/api/profile'),
+      api<{ profile: Profile | null }>('/api/profile'),
       api<{ weddings: Wedding[] }>('/api/weddings'),
     ]);
-    setProfile(profileResult.profile);
+    const profile = profileResult.profile ?? (await api<{ profile: Profile }>('/api/profile', 'POST', { displayName: initialDisplayName })).profile;
+    setProfile(profile);
     setWeddings(weddingResult.weddings);
     setSelectedId((current) => weddingResult.weddings.some((wedding) => wedding.id === current) ? current : weddingResult.weddings[0]?.id ?? '');
   }, []);
 
   useEffect(() => {
-    if (session.data?.user) {
+    const user = session.data?.user;
+    const userId = user?.id ?? null;
+    if (previousUserId.current && previousUserId.current !== userId) {
+      void Promise.resolve().then(() => {
+        clearPendingInvite(); setInviteToken(null); setInviteUrl(''); setProfileOwnerId('');
+        setProfile(null); setWeddings([]); setMembers([]); setInvites([]);
+      });
+    }
+    previousUserId.current = userId;
+    if (user) {
       // Start after this effect completes; reload updates React state after its network requests.
-      void Promise.resolve().then(reload).catch((caught) => setError(errorKey(caught)));
+      void Promise.resolve().then(() => reload(user.name)).then(() => setProfileOwnerId(user.id)).catch((caught) => setError(errorKey(caught)));
     }
     else {
-      void Promise.resolve().then(() => { setProfile(null); setWeddings([]); setMembers([]); setInvites([]); });
+      void Promise.resolve().then(() => { setProfileOwnerId(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]); });
     }
   }, [reload, session.data?.user]);
 
@@ -241,7 +253,7 @@ export function PlanningPortal() {
     finally { setBusy(false); }
   }
 
-  if (session.isPending) return <main className="portal-loading" role="status">{t('loading')}</main>;
+  if (session.isPending || (session.data?.user && profileOwnerId !== session.data.user.id)) return <main className="portal-loading" role="status">{t('loading')}</main>;
   if (!session.data?.user) return <main className="portal-loading"><h1>{t('portalPrivateTitle')}</h1><p>{t('portalPrivateBody')}</p><Link className="button button-dark" to="/konto">{t('accountLogin')}</Link></main>;
   if (!session.data.user.emailVerified) return <main className="portal-loading"><h1>{t('verifyBeforePlanning')}</h1><p>{t('verifyBeforePlanningBody')}</p><Link className="button button-dark" to="/konto">{t('accountLogin')}</Link></main>;
 

@@ -12,9 +12,9 @@
 
 - Neon Auth (`@neon/auth@0.8.2`) handles email/password registration and sign-in, email verification, sign-out, session lookup and email OTP password reset. The server toolkit is beta; the package version is pinned.
 - The Cloudflare Worker hosts the same-origin Auth proxy and private APIs; static assets continue to use SPA fallback. Every private API verifies the Auth session server-side and requires a verified email.
-- Migration `migrations/0001_shared_wedding_projects.sql` creates profiles, weddings, owners/members and expiring/revocable email-bound project invitations. RLS is enabled and forced. The runtime role has `NOBYPASSRLS`; verified user context is transaction-local and scoped to each query transaction.
+- Migration `migrations/0001_shared_wedding_projects.sql` creates profiles, weddings, owners/members and expiring/revocable email-bound project invitations. It remains applied history. Forward migration `migrations/0002_auth_and_membership_corrections.sql` adds the `expired` invitation state, replaces Auth profile and membership routines with explicit column projections, and preserves preferred profile names. RLS is enabled and forced. The runtime role has `NOBYPASSRLS`; verified user context is transaction-local and scoped to each query transaction.
 - Invite links contain a 256-bit random token in the URL fragment. Only its SHA-256 hash is stored; the recipient must sign in with the invited verified email. Owners can revoke a pending link; one of multiple owners can leave.
-- The migration was applied to the designated Neon test branch only. Read-only catalog checks confirmed `wedlumi_app` is login-enabled, non-superuser, non-inheriting, `NOBYPASSRLS`, and has no membership in the migration or policy role; `wedlumi_policy` is a non-login role. The runtime role has no password configured yet. Production database/Auth settings and secrets are not configured by this feature branch.
+- Migrations `0001` and `0002` were applied to the designated Neon test branch only. Read-only catalog checks confirmed `wedlumi_app` is login-enabled, non-superuser, non-inheriting, `NOBYPASSRLS`, and has no membership in the migration or policy role; `wedlumi_policy` is a non-login role. The runtime role has no password configured yet. Production database/Auth settings and secrets are not configured by this feature branch.
 
 ### Local setup and checks
 
@@ -29,14 +29,16 @@ npm run build
 XDG_CONFIG_HOME=/tmp/wedlumi-wrangler-config npx wrangler deploy --dry-run
 ```
 
-Local results on this branch: `npm run typecheck` passed; `npm run lint` passed; `npm test` passed (1 file, 4 tests); `npm run build` passed; Wrangler `deploy --dry-run` passed and packaged 29 assets; Playwright passed (14 Chromium tests) against the local production build, with the Auth session mocked as anonymous. The browser suite covers both languages, account/portal entry, invitation fragment removal, direct routes, console errors, keyboard focus and horizontal overflow at six widths. It does not exercise real Auth, Worker API, database or RLS behavior. Vite reports a 502.25 kB minified main JavaScript chunk.
+Correction validation passed typecheck, lint, Vitest (23 tests), production build and Playwright Chromium (23 tests) against a local production preview. The E2E run restores bilingual home-copy and seal-centering checks from #00 and checks private portal/account layouts at six widths in both languages. A reproducible PostgreSQL policy test is in `tests/db/rls.integration.sql`; the opt-in concurrent runtime test is `npm run test:db:concurrency`. Direct Neon test-branch checks verified A/B membership, C isolation, name preservation, expired-token rejection, re-invitation, duplicate-invite race handling and concurrent last-owner exit. These are DB-function/RLS tests, not browser Auth or email-delivery acceptance.
 
 ### Current branch preview and CI snapshot
 
-- Cloudflare branch Preview deployed `feat/etapp-01-auth-wedding-projects` for commit `4314abcfb885180cdf4c4965e26f798266707049`: [https://85acd845-wedlumi.nin9.workers.dev](https://85acd845-wedlumi.nin9.workers.dev). Cloudflare reports the deployment as successful.
-- GitHub Actions CI run [49289558873](https://github.com/NIN-9/wedlumi/actions/runs/49289558873) passed for that commit.
-- A direct request from this workspace to the preview failed at its outbound proxy with `CONNECT tunnel failed, response 403`; live page, browser security headers, authenticated routes and visual rendering could not be inspected here.
-- No preview runtime credential is configured: the `wedlumi_app` role has no password. No synthetic test mailboxes were supplied. Do not treat the deployed static Worker as a tested authenticated service until preview secrets and mailboxes are provisioned and the acceptance protocol below passes.
+- The stable Cloudflare branch Preview is `https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev`; Neon Auth already trusts that exact origin. Verify the latest pushed commit's preview deployment metadata before using it.
+
+- The stable Cloudflare branch Preview is `https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev`; Neon Auth already trusts that exact origin. The latest inspected preview deployment currently serves code tag `9cbbc0a`; confirm it advances to the pushed correction head before testing.
+- Previous GitHub Actions run [49289880765](https://github.com/NIN-9/wedlumi/actions/runs/49289880765) passed for the earlier stage #01 head. Recheck CI after this correction is pushed.
+- This environment's outbound proxy rejects `workers.dev` requests with `CONNECT tunnel failed, response 403`; live preview UI, browser headers and authenticated routes have not been verified from here.
+- No preview runtime credential is configured: `wedlumi_app` has no password. Three owner-controlled test addresses are available. Configure secrets only on the exact feature Preview deployment before attempting Auth acceptance; do not treat static deployment metadata as authenticated-service verification.
 
 ### Preview configuration gates
 
@@ -52,7 +54,7 @@ Never reuse preview values in production. Do not print secret values. Verify tha
 
 ### Manual acceptance protocol
 
-Run this protocol only against the Cloudflare branch preview and the isolated Neon test branch. Use three synthetic mailboxes controlled by the product owner, labelled **Account A**, **Account B** and **Account C**. Do not use real wedding details. Confirm mail can be delivered to these mailboxes before the test; no OTP or invitation email has been sent during implementation.
+Run this protocol only against the Cloudflare branch preview and the isolated Neon test branch. The product owner supplied three separate Gmail plus-addresses for **Account A**, **Account B** and **Account C**. Verify Neon Auth creates three distinct user IDs after signup; do not infer identity separation from the mailbox aliases. Use separate browser contexts and synthetic wedding details. The first verification OTPs require the product owner to retrieve and enter codes from Gmail; no password or OTP is stored in this repository or report.
 
 1. Open the branch preview in a clean browser profile. Create Account A, receive and submit the verification OTP, sign out, sign in, and verify password-reset OTP flow. Confirm an unverified session cannot access `/api/profile` or any project endpoint.
 2. As A, create two synthetic projects, change one project's names/date/timezone/currency/language, switch between both, and confirm the values persist after reload. Confirm the other project does not show the changed values.
@@ -68,6 +70,15 @@ Record each case as pass/fail with timestamp, preview commit, browser/version an
 
 Product-owner acceptance of the preview and explicit merge approval are required before merge. Production secrets/database/Auth must be provisioned as a separate environment, then deployment happens only from `main`. Apply/review production migration separately; never copy test data. After deployment verify account lifecycle, private API, project creation, sharing, RLS, last-owner handling and logs. Record implementation, tests, acceptance, merge, deployment and production verification separately. Stage #02 must not begin before stage #01 is merged and production-verified.
 
-## Stage #00 historical note
+## Stage #00 — completed release record transferred from PR #1
 
-The foundation stage was merged to `main` before this feature branch. Its implementation and historic browser-preview checks are documented in the stage #00 PR and earlier commit history. Stage #01 does not change Livskoll or Framtal.
+**Status: MERGED — stage #00 complete.** The product owner accepted PR #1 head `21360d4062d4372ecc658f8a9b01bf699bbbd708` and authorized squash merge. GitHub confirmed merge commit `f0940de151f7491d1fbf63882a5d96941ea85c66`. This complete closeout is carried forward so later stages retain the test evidence and production state.
+
+- **Scope delivered:** project foundation, approved graphic identity, bilingual responsive home page, language persistence, route shell, clearly labelled planning design preview, tests, documentation and CI/deployment configuration. The final design correction fixed the Swedish `Planeringsportalen` sidebar overflow, preserved the supplied centered seal SVG, localized page content/metadata/accessibility labels, and recorded the approved Neon direction for future stages.
+- **Automated verification on the accepted head:** GitHub Actions [49271404356](https://github.com/NIN-9/wedlumi/actions/runs/49271404356) passed. Local typecheck, lint, build, 4 unit tests, and 22 Chromium Playwright tests passed. E2E covered direct routes, both languages, language switching, overflow at 320/375/390/768/1024/1440 px, console errors and seal centering.
+- **Preview evidence:** Cloudflare Preview build `2e211d3c-87d1-4b4a-9d1f-cdfd7f4b4582` succeeded for the accepted head. Branch URL: `https://feat-etapp-00-foundation-wedlumi.nin9.workers.dev`; deployment `363a85d1-7c85-45fa-a52e-19ffc97da5a1`, unique URL `https://363a85d1-wedlumi.nin9.workers.dev`. Visual review screenshots are linked in the [stage #00 review collection](https://github.com/NIN-9/wedlumi/blob/21360d4062d4372ecc658f8a9b01bf699bbbd708/docs/visual-review/etapp-00/README.md) and came from the local production build, not Cloudflare.
+- **Live-preview limitation:** the Cloud environment could not open `workers.dev` (`net::ERR_TUNNEL_CONNECTION_FAILED`; host outside outbound allowlist). The deployment metadata matched the accepted SHA, but live preview content was not verified from that environment.
+- **Production release:** main CI [49278597462](https://github.com/NIN-9/wedlumi/actions/runs/49278597462) passed. Cloudflare production build `7751c7b6-cf21-44ec-8662-ee8a081f2d24` succeeded for the main merge SHA; deployment `382a0b83-c748-471b-9565-fa9cbdc21f76`, version `a4d7238c-7c52-430c-902a-bfc56bfadbef`, received 100% of traffic at `https://wedlumi.nin9.workers.dev`. On 2026-12-14, the product owner confirmed six production checks: home, planning portal, language switching/persistence, direct links, accepted design and mobile layout. Assistant verified GitHub and Cloudflare deployment metadata; direct browser verification from the assistant environment was unavailable.
+- **Operations and boundaries:** `main` is the production branch; production command is `npx wrangler deploy`. No paid service was enabled by #00. The product owner selected Neon PostgreSQL for Wedlumi because Supabase free-project capacity was exhausted. Stage #00 itself had no Neon integration, credentials or migrations. Livskoll and Framtal were not changed.
+
+Stage #01 does not change Livskoll or Framtal. The prior #00 live-preview limitation and production-owner acceptance are recorded separately and must not be conflated.

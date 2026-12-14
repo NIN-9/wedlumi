@@ -5,6 +5,14 @@ const copy = {
     homeTitle: 'Ert bröllop. På ert sätt.',
     homeMetaTitle: 'Wedlumi — Ert bröllop. På ert sätt.',
     homeMetaDescription: 'Från första planeringen till sista dansen. Wedlumi samlar gäster, inbjudningar och bröllopets ögonblick på en plats.',
+    homeCopy: [
+      'Från första planeringen till sista dansen. Wedlumi utvecklas för att samla gäster, inbjudningar, budget och alla bröllopets ögonblick på en plats.',
+      'Ett helt bröllop, samlat på en plats.', 'Funktionerna utvecklas stegvis och är inte tillgängliga ännu.',
+      'Planera tillsammans', 'Budget, uppgifter, leverantörer och hela bröllopshelgens program.',
+      'Samla era gäster', 'Inbjudningar, OSA, boende och alla människor ni vill fira med.',
+      'Gör det till ert', 'En personlig bröllopshemsida och en visuell identitet som speglar er.',
+      'Allt börjar med ett löfte.', 'En genomtänkt plats för allt ni vill skapa tillsammans.', 'En idé i utveckling',
+    ],
     homeLink: 'Wedlumi – startsida', mainNavigation: 'Huvudnavigation', languageGroup: 'Välj språk',
     portalTitle: 'Planera tillsammans', portalBody: 'Logga in eller skapa ett konto för att öppna dina bröllopsprojekt.',
     login: 'Logga in', accountTitle: 'Logga in', email: 'E-postadress', password: 'Lösenord',
@@ -14,6 +22,14 @@ const copy = {
     homeTitle: 'Your wedding. Your way.',
     homeMetaTitle: 'Wedlumi — Your wedding. Your way.',
     homeMetaDescription: 'From the first plans to the last dance. Wedlumi is being made to bring guests, invitations and every wedding moment together in one place.',
+    homeCopy: [
+      'From the first plans to the last dance. Wedlumi is being made to bring guests, invitations, the budget and every wedding moment together in one place.',
+      'A whole wedding, gathered in one place.', 'Features are being developed step by step and are not available yet.',
+      'Plan together', 'Budget, tasks, suppliers and the full wedding-weekend schedule.',
+      'Bring your guests together', 'Invitations, RSVPs, accommodation and everyone you want to celebrate with.',
+      'Make it yours', 'A personal wedding website and a visual identity that reflects you.',
+      'It all starts with a promise.', 'A thoughtful place for everything you want to create together.', 'An idea in the making',
+    ],
     homeLink: 'Wedlumi — home page', mainNavigation: 'Main navigation', languageGroup: 'Choose language',
     portalTitle: 'Plan together', portalBody: 'Sign in or create an account to open your wedding projects.',
     login: 'Sign in', accountTitle: 'Sign in', email: 'Email address', password: 'Password',
@@ -37,6 +53,8 @@ for (const language of ['sv', 'en'] as const) {
     await expect(page.getByRole('link', { name: text.homeLink })).toBeVisible();
     await expect(page.getByRole('navigation', { name: text.mainNavigation })).toBeVisible();
     await expect(page.getByRole('group', { name: text.languageGroup })).toBeVisible();
+    const body = await page.locator('body').innerText();
+    for (const phrase of text.homeCopy) expect(body).toContain(phrase);
   });
 
   test(`private portal and account entry are localized in ${language}`, async ({ page }) => {
@@ -96,13 +114,37 @@ test('keyboard navigation exposes a visible focus indicator', async ({ page }) =
 });
 
 for (const width of [320, 375, 390, 768, 1024, 1440]) {
-  test(`home, private portal and account fit ${width}px`, async ({ page }) => {
+  for (const language of ['sv', 'en'] as const) {
+    test(`home, private portal and account fit ${width}px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      if (language === 'en') await page.getByRole('button', { name: 'EN' }).click();
+      for (const route of ['/', '/planera', '/konto', '/missing-page']) {
+        await page.goto(route);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        const dimensions = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+        expect(dimensions.document, `${route} overflows at ${width}px (${language})`).toBeLessThanOrEqual(dimensions.viewport);
+        expect(dimensions.body, `${route} body overflows at ${width}px (${language})`).toBeLessThanOrEqual(dimensions.viewport);
+      }
+    });
+  }
+}
+
+for (const width of [390, 768, 1440]) {
+  test(`approved seal remains centered and proportionate at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const route of ['/', '/planera', '/konto']) {
-      await page.goto(route);
-      const dimensions = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
-      expect(dimensions.document, `${route} overflows at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
-      expect(dimensions.body, `${route} body overflows at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
-    }
+    await page.goto('/');
+    const geometry = await page.locator('.seal-field').evaluate((field) => {
+      const fieldRect = field.getBoundingClientRect();
+      const imageRect = field.querySelector('img')!.getBoundingClientRect();
+      return {
+        ratio: imageRect.width / fieldRect.width,
+        centerOffsetX: imageRect.left + imageRect.width / 2 - (fieldRect.left + fieldRect.width / 2),
+        centerOffsetY: imageRect.top + imageRect.height / 2 - (fieldRect.top + fieldRect.height / 2),
+      };
+    });
+    expect(geometry.ratio).toBeCloseTo(0.64, 2);
+    expect(Math.abs(geometry.centerOffsetX)).toBeLessThanOrEqual(1);
+    expect(Math.abs(geometry.centerOffsetY)).toBeLessThanOrEqual(1);
   });
 }

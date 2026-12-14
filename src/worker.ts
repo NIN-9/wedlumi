@@ -1,6 +1,18 @@
 import { createAuthServer, handleAuthProxyRequest, serializeSetCookie } from '@neon/auth/server';
 import type { NeonAuthServer, RequestContext } from '@neon/auth/server';
 import { neon, type NeonQueryFunction, type NeonQueryPromise } from '@neondatabase/serverless';
+import {
+  allowedAuthMethod,
+  appendSetCookieHeaders,
+  createInvitationSecret,
+  hashInvitationToken,
+  invitationStoragePayload,
+  isJsonContentType,
+  isValidIsoDate,
+  previewDatabaseTargetIsValid,
+  sessionIsCurrent,
+  validRedirect,
+} from './security';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -44,10 +56,6 @@ const EXPECTED_ORIGINS = {
   preview: 'https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev',
   production: 'https://wedlumi.nin9.workers.dev',
 } as const;
-const AUTH_PATHS = new Set([
-  'get-session', 'sign-up/email', 'sign-in/email', 'sign-out',
-  'email-otp/send-verification-otp', 'email-otp/verify-email', 'email-otp/reset-password',
-]);
 
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   const resultHeaders = new Headers(JSON_HEADERS);
@@ -72,25 +80,37 @@ function normalizeEmail(value: unknown): string | null {
 
 function validOrigin(request: Request, env: Env): boolean {
   const origin = request.headers.get('Origin');
-  return Boolean(origin && origin === env.APP_ORIGIN && new URL(origin).origin === new URL(request.url).origin);
-}
-
-function validEnvironment(env: Env): boolean {
-  if (!env.APP_ENV || env.APP_ORIGIN !== EXPECTED_ORIGINS[env.APP_ENV]) return false;
-  if (env.APP_ENV !== 'preview') return true;
   try {
-    return env.NEON_AUTH_BASE_URL.includes('ep-withered-butterfly-bha4tl8z')
-      && new URL(env.DATABASE_URL).hostname.startsWith('ep-withered-butterfly-bha4tl8z-pooler');
+    return Boolean(origin && origin === env.APP_ORIGIN && new URL(origin).origin === env.APP_ORIGIN && new URL(request.url).origin === env.APP_ORIGIN);
   } catch {
     return false;
   }
 }
 
-function validRedirect(rawValue: string, appOrigin: string): boolean {
-  if (rawValue.startsWith('/') && !rawValue.startsWith('//')) return true;
+function validEnvironment(env: Env): boolean {
+  if (!env.APP_ENV || env.APP_ORIGIN !== EXPECTED_ORIGINS[env.APP_ENV]) return false;
+  if (env.APP_ENV === 'local' && !env.NEON_AUTH_BASE_URL && !env.DATABASE_URL) return true;
   try {
-    const url = new URL(rawValue);
-    return url.origin === appOrigin && !url.username && !url.password;
+    const authUrl = new URL(env.NEON_AUTH_BASE_URL);
+    const databaseUrl = new URL(env.DATABASE_URL);
+    const sharedAuthTarget = authUrl.protocol === 'https:'
+      && authUrl.pathname === '/wedlumi/auth'
+      && authUrl.hostname.endsWith('.neonauth.c-10.eu-central-1.aws.neon.tech');
+    const sharedDatabaseTarget = databaseUrl.protocol === 'postgresql:'
+      && databaseUrl.hostname.endsWith('.c-10.eu-central-1.aws.neon.tech')
+      && decodeURIComponent(databaseUrl.username) === 'wedlumi_app'
+      && databaseUrl.pathname === '/wedlumi';
+    if (env.APP_ENV === 'preview') {
+      return authUrl.hostname === 'ep-withered-butterfly-bha4tl8z.neonauth.c-10.eu-central-1.aws.neon.tech'
+        && previewDatabaseTargetIsValid(env.DATABASE_URL);
+    }
+    if (env.APP_ENV === 'local') {
+      return authUrl.hostname === 'ep-withered-butterfly-bha4tl8z.neonauth.c-10.eu-central-1.aws.neon.tech'
+        && previewDatabaseTargetIsValid(env.DATABASE_URL);
+    }
+    return sharedAuthTarget && sharedDatabaseTarget
+      && authUrl.hostname !== 'ep-withered-butterfly-bha4tl8z.neonauth.c-10.eu-central-1.aws.neon.tech'
+      && !databaseUrl.hostname.startsWith('ep-withered-butterfly-bha4tl8z');
   } catch {
     return false;
   }
@@ -99,16 +119,14 @@ function validRedirect(rawValue: string, appOrigin: string): boolean {
 async function validateAuthRedirects(request: Request, appOrigin: string): Promise<Request | null> {
   const url = new URL(request.url);
   for (const key of ['callbackURL', 'redirectTo', 'errorCallbackURL', 'newUserCallbackURL']) {
-    const value = url.searchParams.get(key);
-    if (value && !validRedirect(value, appOrigin)) return null;
+    for (const value of url.searchParams.getAll(key)) if (!validRedirect(value, appOrigin)) return null;
   }
-  if (!['POST', 'PUT', 'PATCH'].includes(request.method)) return request;
-  const type = request.headers.get('Content-Type') ?? '';
-  if (!type.toLowerCase().includes('application/json')) return request;
+  if (request.method !== 'POST') return request;
+  if (!isJsonContentType(request.headers.get('Content-Type'))) return null;
   const body = await request.clone().json().catch(() => null) as Record<string, unknown> | null;
-  if (!body) return request;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   for (const key of ['callbackURL', 'redirectTo', 'errorCallbackURL', 'newUserCallbackURL']) {
-    if (typeof body[key] === 'string' && !validRedirect(body[key], appOrigin)) return null;
+    if (Object.hasOwn(body, key) && (typeof body[key] !== 'string' || !validRedirect(body[key], appOrigin))) return null;
   }
   return request;
 }
@@ -137,7 +155,7 @@ function createRequestState(request: Request, env: Env): RequestState {
 
 function withAuthCookies(response: Response, state: RequestState): Response {
   const headers = new Headers(response.headers);
-  state.responseHeaders.forEach((value, key) => headers.append(key, value));
+  appendSetCookieHeaders(headers, state.responseHeaders);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'no-referrer');
@@ -159,13 +177,14 @@ async function staticResponse(request: Request, env: Env): Promise<Response> {
 async function verifiedUser(state: RequestState): Promise<UserSession | null> {
   const result = await state.auth.getSession({ query: { disableCookieCache: 'true' } });
   const data = result.data as UserSession | null;
-  if (result.error || !data?.user?.id || data.user.emailVerified !== true || !normalizeEmail(data.user.email)) return null;
+  if (result.error || !data?.user?.id || !data.session?.id || !sessionIsCurrent(data.session.expiresAt)
+    || data.user.emailVerified !== true || !normalizeEmail(data.user.email)) return null;
   return data;
 }
 
 async function requestJson<T>(request: Request): Promise<T | null> {
   const data = await parseBody<T>(request);
-  if (!data || typeof data !== 'object') return null;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   return data;
 }
 
@@ -184,7 +203,7 @@ function validWeddingInput(body: WeddingInput): boolean {
   if (typeof body.name !== 'string' || body.name.trim().length < 1 || body.name.trim().length > 120) return false;
   const partnerNames = body.partnerNames ?? [];
   if (!Array.isArray(partnerNames) || partnerNames.length > 2 || partnerNames.some((name) => typeof name !== 'string' || name.trim().length > 120)) return false;
-  if (body.weddingDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(body.weddingDate)) return false;
+  if (body.weddingDate != null && !isValidIsoDate(body.weddingDate)) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: body.timezone || 'Europe/Stockholm' }); } catch { return false; }
   const currencyCodes = Intl.supportedValuesOf('currency');
   if (!currencyCodes.includes(body.currency || 'SEK')) return false;
@@ -193,10 +212,6 @@ function validWeddingInput(body: WeddingInput): boolean {
 
 function uuidParam(value: string | undefined): string | null {
   return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function handleAuthenticatedApi(request: Request, env: Env, state: RequestState): Promise<Response> {
@@ -208,11 +223,21 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
   const sql = neon(env.DATABASE_URL);
 
   if (path === '/api/profile' && method === 'GET') {
-    const result = await userQuery<Array<{ id: string; display_name: string; language_preference: string }>>(
-      sql, session.user.id,
-      sql`select * from wedlumi.ensure_profile(${session.user.name}, ${null})`,
-    );
-    return withAuthCookies(json({ profile: result[0] ?? null }), state);
+    const rows = await userQuery<Array<{ id: string; display_name: string; language_preference: string }>>(sql, session.user.id, sql`
+      select id, display_name, language_preference from wedlumi.profiles
+      where auth_user_id = ${session.user.id}::uuid`);
+    return withAuthCookies(json({ profile: rows[0] ?? null }), state);
+  }
+
+  if (path === '/api/profile' && method === 'POST') {
+    const body = await requestJson<{ displayName?: string; language?: string }>(request);
+    if (!body || (body.displayName !== undefined && (typeof body.displayName !== 'string' || body.displayName.trim().length < 1 || body.displayName.trim().length > 120))
+      || (body.language !== undefined && (typeof body.language !== 'string' || !APP_LANGUAGE.has(body.language)))) {
+      return withAuthCookies(fail(400, 'invalid_profile'), state);
+    }
+    const rows = await userQuery<Array<{ id: string; display_name: string; language_preference: string }>>(sql, session.user.id, sql`
+      select * from wedlumi.create_profile(${body.displayName ?? session.user.name}, ${body.language ?? null})`);
+    return withAuthCookies(json({ profile: rows[0] ?? null }, 201), state);
   }
 
   if (path === '/api/profile' && method === 'PATCH') {
@@ -220,10 +245,13 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
     if (!body || (body.displayName !== undefined && (typeof body.displayName !== 'string' || body.displayName.trim().length < 1 || body.displayName.trim().length > 120)) || (body.language !== undefined && (typeof body.language !== 'string' || !APP_LANGUAGE.has(body.language)))) {
       return withAuthCookies(fail(400, 'invalid_profile'), state);
     }
-    const rows = await userQuery<Array<{ id: string; display_name: string; language_preference: string }>>(
-      sql, session.user.id,
-      sql`select * from wedlumi.ensure_profile(${body.displayName ?? null}, ${body.language ?? null})`,
-    );
+    const rows = await userQuery<Array<{ id: string; display_name: string; language_preference: string }>>(sql, session.user.id, sql`
+      update wedlumi.profiles
+      set display_name = coalesce(${body.displayName ?? null}, display_name),
+          language_preference = coalesce(${body.language ?? null}, language_preference), updated_at = now()
+      where auth_user_id = ${session.user.id}::uuid
+      returning id, display_name, language_preference`);
+    if (!rows.length) return withAuthCookies(fail(404, 'not_found'), state);
     return withAuthCookies(json({ profile: rows[0] }), state);
   }
 
@@ -253,7 +281,8 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
   if (inviteAcceptMatch) {
     const body = await requestJson<{ token?: string }>(request);
     if (!body?.token || body.token.length > 128 || !/^[A-Za-z0-9_-]{43}$/.test(body.token)) return withAuthCookies(fail(400, 'invalid_invitation'), state);
-    const tokenHash = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body.token))));
+    const tokenHash = await hashInvitationToken(body.token);
+    if (!tokenHash) return withAuthCookies(fail(400, 'invalid_invitation'), state);
     const rows = await userQuery<Array<{ result: string }>>(sql, session.user.id, sql`
       select wedlumi.accept_wedding_invite(decode(${tokenHash}, 'hex')) as result`);
     const result = rows[0]?.result;
@@ -292,10 +321,7 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
 
   if (resource === 'members' && method === 'GET') {
     const members = await userQuery<Array<Record<string, unknown>>>(sql, session.user.id, sql`
-      select p.id, p.display_name as "displayName", p.auth_user_id = ${session.user.id}::uuid as "isCurrentUser",
-             wm.role, wm.created_at as "joinedAt"
-      from wedlumi.wedding_members wm join wedlumi.profiles p on p.id = wm.profile_id
-      where wm.wedding_id = ${weddingId}::uuid order by wm.created_at`);
+      select * from wedlumi.get_wedding_members(${weddingId}::uuid)`);
     if (!members.length) return withAuthCookies(fail(404, 'not_found'), state);
     return withAuthCookies(json({ members }), state);
   }
@@ -304,7 +330,7 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
     const invitations = await userQuery<Array<Record<string, unknown>>>(sql, session.user.id, sql`
       select id, recipient_email as email, created_at as "createdAt", expires_at as "expiresAt", status
       from wedlumi.wedding_member_invites where wedding_id = ${weddingId}::uuid
-        and status = 'pending' order by created_at desc`);
+        and status = 'pending' and expires_at > now() order by created_at desc`);
     return withAuthCookies(json({ invitations }), state);
   }
 
@@ -312,14 +338,13 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
     const body = await requestJson<{ email?: string }>(request);
     const email = normalizeEmail(body?.email);
     if (!email) return withAuthCookies(fail(400, 'invalid_email'), state);
-    const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-    const token = btoa(String.fromCharCode(...tokenBytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-    const tokenHash = bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', tokenBytes)));
+    const secret = await createInvitationSecret();
+    const storedInvite = invitationStoragePayload(email, secret);
     try {
       const rows = await userQuery<Array<{ id: string }>>(sql, session.user.id, sql`
-        select wedlumi.create_wedding_invite(${weddingId}::uuid, ${email}, decode(${tokenHash}, 'hex')) as id`);
+        select wedlumi.create_wedding_invite(${weddingId}::uuid, ${storedInvite.recipientEmail}, decode(${storedInvite.tokenHash}, 'hex')) as id`);
       if (!rows[0]?.id) return withAuthCookies(fail(404, 'not_found'), state);
-      const inviteUrl = `${env.APP_ORIGIN}/planera/#invite=${token}`;
+      const inviteUrl = `${env.APP_ORIGIN}/planera/#invite=${secret.token}`;
       return withAuthCookies(json({ invitation: { id: rows[0].id, email, inviteUrl, expiresInDays: 7 } }, 201), state);
     } catch (error) {
       const errorText = error instanceof Error ? error.message : '';
@@ -356,11 +381,26 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
     if (url.pathname.startsWith('/api/auth/')) {
       if (!env.NEON_AUTH_BASE_URL || !env.NEON_AUTH_COOKIE_SECRET || env.NEON_AUTH_COOKIE_SECRET.length < 32) return fail(503, 'service_not_configured');
+      const path = url.pathname.slice('/api/auth/'.length);
+      if (!allowedAuthMethod(path, request.method)) return fail(404, 'not_found');
+      if (request.method === 'POST' && !isJsonContentType(request.headers.get('Content-Type'))) return fail(415, 'content_type_not_allowed');
       const safeRequest = await validateAuthRedirects(request, env.APP_ORIGIN);
       if (!safeRequest) return fail(400, 'redirect_not_allowed');
       const state = createRequestState(safeRequest, env);
-      const path = url.pathname.slice('/api/auth/'.length);
-      if (!AUTH_PATHS.has(path)) return fail(404, 'not_found');
+      if (path === 'get-session') {
+        const sessionUrl = new URL(safeRequest.url);
+        sessionUrl.searchParams.set('disableCookieCache', 'true');
+        const uncachedSessionRequest = new Request(sessionUrl, safeRequest);
+        const response = await handleAuthProxyRequest({
+          request: uncachedSessionRequest,
+          path,
+          baseUrl: env.NEON_AUTH_BASE_URL,
+          cookieSecret: env.NEON_AUTH_COOKIE_SECRET,
+          sessionDataTtl: 300,
+          sameSite: 'lax',
+        });
+        return withAuthCookies(response, state);
+      }
       const response = await handleAuthProxyRequest({
         request: safeRequest,
         path,

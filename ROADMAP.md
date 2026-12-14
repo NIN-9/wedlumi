@@ -17,4 +17,8 @@ Each stage is implemented on its own feature branch and pull request. The produc
 | #10 | Design studio and wedding materials | Customer-controlled design and assets |
 | #11 | Commercial launch preparation | Readiness, legal, operations and launch decisions |
 
-Stage #02 has not started. Stage #01 implementation, automated local checks, live preview acceptance, merge, production deployment and production verification are separate milestones.
+## Stage #00 closeout carried forward
+
+PR #1 (`21360d4062d4372ecc658f8a9b01bf699bbbd708`) was accepted and merged as `f0940de151f7491d1fbf63882a5d96941ea85c66`. CI run `49271404356` passed; the accepted build had 22 Chromium E2E checks and a successful Cloudflare preview build. Main CI `49278597462` passed and Cloudflare production deployment `382a0b83-c748-471b-9565-fa9cbdc21f76` / version `a4d7238c-7c52-430c-902a-bfc56bfadbef` served 100% of traffic at `https://wedlumi.nin9.workers.dev`. On 2026-12-14, the product owner confirmed production checks for the home page, planning portal, language switching/persistence, direct links, accepted design and mobile layout. The assistant verified GitHub and deployment metadata; direct browser access from the assistant environment was unavailable. No paid service was enabled by #00.
+
+Stage #02 has not started. Stage #01 implementation, automated local checks, live preview acceptance, merge, production deployment and production verification are separate milestones. Stage #01 remains blocked pending test-only preview configuration and manual Neon Auth acceptance using the three owner-controlled addresses.

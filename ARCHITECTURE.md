@@ -21,6 +21,8 @@ Database routines create profiles and projects, accept/revoke invitations, and p
 
 The migration is versioned and applied to the existing Neon test branch. Test and production credentials and data must be separate. No migration runs automatically at Worker startup. Apply future migrations with the separately managed migration role after review; never give the runtime role DDL privileges.
 
+Forward migration `migrations/0002_auth_and_membership_corrections.sql` preserves `0001` as applied history. It replaces profile creation and invitation acceptance to select only `id`, `name`, `email` and `emailVerified` from Neon Auth, adds a membership-scoped member-list function, records expired invitation state, and permits re-invites after expiration. `GET /api/profile` is read-only; `POST` creates once, and `PATCH` updates explicit fields. The reproducible RLS/function fixture is `tests/db/rls.integration.sql` and rolls back all fixture rows.
+
 ## Deployment configuration
 
 `wrangler.jsonc` binds the built `dist` assets and routes `/api/*` through the Worker. Local, preview and production environments require distinct `APP_ENV`, `APP_ORIGIN`, `DATABASE_URL`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` configuration. Preview configuration is pinned to the designated test Auth endpoint and pooled database host; production values must be provisioned separately after merge approval. Secrets belong in Cloudflare Worker secret storage, never `.env`, `.dev.vars.example`, the client bundle or Git history.
