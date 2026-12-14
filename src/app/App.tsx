@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import i18n, { saveLanguage, type Language } from '../i18n';
+
+const AccountPage = lazy(() => import('./PlanningPortal').then((module) => ({ default: module.AccountPage })));
+const PlanningPortal = lazy(() => import('./PlanningPortal').then((module) => ({ default: module.PlanningPortal })));
 
 function ArrowUpRight() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M5 19 19 5M8 5h11v11" /></svg>;
@@ -119,84 +122,17 @@ function HomePage() {
   );
 }
 
-function PortalPreview() {
-  const { t } = useTranslation();
-  usePageMetadata('portalMetaTitle', 'portalMetaDescription');
-  const sampleDays = [
-    { date: t('sampleDateOne'), dateTime: '2027-06-11', title: t('sampleDayOne'), time: t('sampleTimeOne'), timeDateTime: '2027-06-11T17:00' },
-    { date: t('sampleDateTwo'), dateTime: '2027-06-12', title: t('sampleDayTwo'), time: t('sampleTimeTwo'), timeDateTime: '2027-06-12T15:00' },
-    { date: t('sampleDateThree'), dateTime: '2027-06-13', title: t('sampleDayThree'), time: t('sampleTimeThree'), timeDateTime: '2027-06-13T11:00' },
-  ];
-  const futureAreas = [t('portalNavPlan'), t('portalNavGuests'), t('portalNavBudget')];
-
-  return (
-    <>
-      <Header />
-      <main className="portal-shell">
-        <aside className="portal-sidebar">
-          <div className="sidebar-heading">
-            <p className="eyebrow">{t('portalWorkspace')}</p>
-            <h1 aria-label={t('portalTitle')}>
-              <span className="sidebar-title-desktop">{t('portalTitleDesktopFirst')}<br />{t('portalTitleSecond')}</span>
-              <span className="sidebar-title-mobile">{t('portalTitle')}</span>
-            </h1>
-          </div>
-          <nav aria-label={t('portalNavigation')}>
-            <ul className="portal-nav-list">
-              <li><span className="sidebar-item active" aria-current="page">{t('portalNavOverview')}</span></li>
-              {futureAreas.map((area) => (
-                <li key={area}>
-                  <span className="sidebar-item disabled" aria-disabled="true">
-                    <span>{area}</span><span className="coming-soon">{t('comingSoon')}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <p className="sidebar-stage">{t('portalStage')}</p>
-        </aside>
-
-        <section className="portal-main" aria-labelledby="portal-overview-title">
-          <h2 id="portal-overview-title">{t('sampleTitle')}</h2>
-          <p className="portal-intro">{t('sampleBody')}</p>
-
-          <div className="preview-warning" role="note">
-            <span className="preview-dot" aria-hidden="true" />
-            <p>{t('previewNotice')}</p>
-          </div>
-
-          <section className="agenda" aria-labelledby="agenda-title">
-            <div className="agenda-heading">
-              <div>
-                <p className="eyebrow">{t('sampleLabel')}</p>
-                <h3 id="agenda-title">{t('agendaTitle')}</h3>
-              </div>
-              <span className="agenda-period">{t('agendaPeriod')}</span>
-            </div>
-            <ol className="day-list">
-              {sampleDays.map((day, index) => (
-                <li className="day-row" key={day.dateTime}>
-                  <span className="day-number" aria-hidden="true">0{index + 1}</span>
-                  <time className="day-date" dateTime={day.dateTime}>{day.date}</time>
-                  <span className="day-name">{day.title}</span>
-                  <time className="day-time" dateTime={day.timeDateTime}>{day.time}</time>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </section>
-      </main>
-      <Footer />
-    </>
-  );
-}
-
 function NotFound() {
   const { t } = useTranslation();
   usePageMetadata('notFoundMetaTitle', 'notFoundMetaDescription');
   return <><Header /><main className="not-found"><p className="eyebrow">{t('notFoundCode')}</p><h1>{t('notFoundTitle')}</h1><p>{t('notFoundBody')}</p><Link className="button button-dark" to="/">{t('notFoundAction')}</Link></main><Footer /></>;
 }
 
+function LoadingPage() {
+  const { t } = useTranslation();
+  return <main className="portal-loading" role="status">{t('loading')}</main>;
+}
+
 export function App() {
-  return <Routes><Route path="/" element={<HomePage />} /><Route path="/planera" element={<PortalPreview />} /><Route path="*" element={<NotFound />} /></Routes>;
+  return <Suspense fallback={<LoadingPage />}><Routes><Route path="/" element={<HomePage />} /><Route path="/planera" element={<PlanningPortal />} /><Route path="/konto" element={<AccountPage />} /><Route path="*" element={<NotFound />} /></Routes></Suspense>;
 }

@@ -1,25 +1,19 @@
 # Security and privacy architecture
 
-## Stage #00
+## Stage #01 controls
 
-The current app is a static client. It has no accounts, database, secrets, email, analytics, tracking, cookies or private wedding information. The portal screen is labelled as a visual preview and contains synthetic wording only. Do not place pilot details, personal information or credentials in source, tests, logs, screenshots intended for public previews or repository history.
+- Neon Auth email/password accounts require a verified email before project data operations. Protected Worker APIs verify the server-side session on every request and do not trust a browser-supplied identity.
+- The Worker is the only data API. It validates same-origin write requests, constrains Auth proxy routes and redirects, validates request fields, returns generic server errors and adds no-store/security headers to private responses.
+- Database connection details and the Auth cookie secret are server-only Worker bindings. `.env.example` and `.dev.vars.example` contain placeholders, not credentials. The frontend has no `VITE_*` secrets.
+- `wedlumi_app` is a least-privilege login role with `NOINHERIT`, `NOBYPASSRLS` and no membership in the migration or policy role. `wedlumi_policy` is a non-login role. RLS is enabled and forced on profiles, weddings, members and invitations. The server binds verified UUID context transaction-locally in the same HTTP transaction as each query.
+- Project authorization is checked in PostgreSQL policies and routines. Direct table grants cannot bypass RLS. All owners share access; the last owner cannot leave. Account deletion is blocked while referenced profile/project data exists.
+- Invitation tokens contain 256 random bits; only SHA-256 hashes are persisted. Tokens are email-bound, expire after seven days, can be revoked, are placed in the URL fragment, removed from history at capture, and cleared on sign-out. Authenticated API responses are not cacheable.
+- No analytics, third-party tracking, OAuth provider, paid service, or pilot data is introduced.
 
-Never expose a database connection string, password, token, service credential or other secret in frontend code, browser bundles, or `VITE_*` variables. Do not add real credentials to `.env.example`; use Cloudflare Workers secret storage for future server-side values. No authentication or database is configured in this stage.
+The Neon Auth server toolkit in the pinned `@neon/auth@0.8.2` package is marked beta by its own adapter guide. Review it and repeat session/cookie and Worker compatibility checks before upgrading. Keep secrets per environment and rotate them through the provider's secret manager; never print them in logs or CI output.
 
-## Planned controls before private data
+## Remaining verification
 
-- **Approved provider direction (2026-12-14):** Neon PostgreSQL for Wedlumi; Neon Auth (Better Auth) is the intended auth option, pending current official documentation and Cloudflare Workers compatibility validation in stage #01. Neon is not Supabase-compatible by assumption; do not carry over Supabase SDKs, Auth APIs, `auth.uid()` helpers, or policy semantics without validating equivalents.
-- Validate registration and email verification, login/logout, password reset, session lifecycle, and server-side verification of every authenticated identity.
-- Bind only a server-verified user identity to PostgreSQL RLS context. Confirm that identity/context is safely scoped per transaction with the chosen connection pooling model. Use least-privilege database roles; normal user requests must never use a privileged RLS-bypass role.
-- Never expose database connection strings or credentials in browser code or `VITE_*` variables. Store server credentials only as Workers secrets and rotate them through the documented process.
-- Project-based authorization with negative cross-project access tests. A user can belong to multiple weddings; a project can have multiple owners and administrators.
-- Real two-account RLS verification, negative cross-project authorization tests, and tests for missing, invalid, stale, or mismatched identity/context before introducing private records.
-- Only expressly published information may be public. Enforce guest-specific permitted events on the server.
-- Guest links use cryptographically random, revocable tokens stored as hashes. Prevent token leakage through logs, referrer information, browser URLs and third-party resources.
-- Protect the final project owner from removal. Deleting a user account must not automatically delete a shared wedding project.
-- Minimize personal data and plan for GDPR subject access, export and deletion. Keep test and production environments and data separate; prefer an EU region where available.
-- Clear user-specific query/cache state on sign-out, account switch, and identity change. Never reuse one user's cached project data for another user.
-- Paginate larger datasets and use stable sorting. Give explicit loading, saving, success and error states.
-- Avoid logging personal data and secrets. Review new dependencies and external services for data handling.
+A Cloudflare preview with test-only secrets must be deployed and exercised before private-data acceptance. Verify email delivery using three explicitly authorized synthetic test mailboxes; verify two-account sharing and negative cross-project access; test expiry, revocation, mismatched email, last-owner protection, password reset and sign-out/account switch. Measure Worker CPU on the actual preview; Cloudflare Free has a per-request CPU limit. Inspect preview responses, browser storage/history and logs for leaks. Do not use real wedding details.
 
-These are design requirements only. Stage #00 creates no Neon project or integration, tables, migrations, auth flows, policies or guest tokens. Re-check current Neon and Cloudflare documentation before stage #01; do not enable paid services without product-owner approval.
+Production requires a separately provisioned database/auth environment and secrets, reviewed migration procedure, owner acceptance, explicit merge approval and production verification. Plan GDPR access/export/deletion and retention before accepting real user data. No paid service may be enabled without explicit product-owner approval.
