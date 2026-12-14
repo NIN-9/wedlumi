@@ -5,7 +5,7 @@ Each stage is implemented on its own feature branch and pull request. The produc
 | Stage | Planned scope | Milestone |
 | --- | --- | --- |
 | #00 | Project foundation, graphic identity and CI/CD | Responsive bilingual foundation and reviewed deployment path |
-| #01 | Authentication and shared wedding projects | Individual accounts and project memberships |
+| #01 | Authentication and shared wedding projects | Individual accounts and project memberships; validate Neon PostgreSQL and Neon Auth (Better Auth) against current official Neon and Cloudflare Workers documentation before implementation |
 | #02 | Multi-day planning, events and venues | Flexible schedules and locations |
 | #03 | Invitation list, guests and CSV import | Product owner and partner can use Wedlumi for private wedding planning |
 | #04 | Digital invitations and RSVP | Invitations can be sent and answered individually |

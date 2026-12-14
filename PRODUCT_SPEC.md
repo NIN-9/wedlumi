@@ -25,6 +25,8 @@ The first stage establishes React, TypeScript strict mode, Vite, React Router, n
 
 No accounts, authentication, wedding projects, operational database, guests, invitations, RSVP, budget, tasks, suppliers, accommodation, transport or other future module is implemented. No pilot-project detail is hardcoded. The existing save-the-date website does not need replacing.
 
+The product owner selected Neon PostgreSQL for future Wedlumi data on 2026-12-14; Neon Auth (Better Auth) is the intended authentication option pending compatibility validation. This is a future architecture decision only: stage #00 has no Neon project, integration, dependencies, credentials, or database objects. See [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md) for the stage #01 validation and security requirements.
+
 ## Pilot and MVP direction
 
 The intended pilot is a private multi-day celebration with a welcome gathering, ceremony, dinner, party, brunch, accommodation and transport. Guest eligibility can differ by event, including children attending the ceremony but not later events. These are requirements for later stages and must not be used as public preview data or hardcoded product rules. Private pilot dates, locations and identities are intentionally omitted from this repository's public-facing artifacts.

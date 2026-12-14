@@ -28,11 +28,13 @@ npx playwright install --with-deps chromium
 npm run test:e2e
 ```
 
-The Playwright suite covers direct navigation, language switching and storage, not-found routing, keyboard focus, and horizontal overflow at 320, 375, 390, 768 and 1440 pixels.
+The Playwright suite covers direct navigation, language switching and storage, not-found routing, keyboard focus, component-level horizontal overflow at 320, 375, 390, 768, 1024 and 1440 pixels, and seal-image centering.
 
 ## Cloudflare
 
 Cloudflare Workers Builds is connected to this repository. The intended settings are documented in [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md). `wrangler.jsonc` serves the Vite `dist` output as static assets, applies an SPA fallback for direct routes, and declares Worker Preview configuration. Use the `npx wrangler preview` build command for branch previews. Deploy production only from `main` after an accepted merge; preview deployments must not replace production.
+
+The product owner selected Neon PostgreSQL for future Wedlumi data, with Neon Auth (Better Auth) as the intended auth option pending technical validation in stage #01. There is no Neon project or integration in stage #00; see [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md).
 
 ## Project documents
 

@@ -8,9 +8,13 @@ BrowserRouter provides `/` for the public home page, `/planera` for a labelled d
 
 Vitest covers focused application behavior. Playwright covers browser navigation, persistence, keyboard access and selected viewport widths. GitHub Actions runs checks on pull requests and pushes to `main`.
 
-## Planned service boundary
+## Approved future service boundary — 2026-12-14
 
-Later private product data will use Supabase Auth, PostgreSQL, Row Level Security and Storage. The wedding project is the primary authorization and data boundary. Frontend code must never contain a service-role key. Public website and guest access must expose only explicitly published information through narrowly scoped server-side logic.
+The product owner selected Neon PostgreSQL for Wedlumi because the available Supabase free projects are exhausted. This decision applies to Wedlumi only. Cloudflare Workers will host protected server APIs; PostgreSQL remains the relational data store. Neon Auth, based on Better Auth, is the intended authentication option, subject to technical validation against current official Neon and Cloudflare Workers documentation in stage #01. Neon is not a drop-in replacement for the Supabase SDK, Supabase Auth, or Supabase-specific RLS helpers such as `auth.uid()`; do not assume API, policy, or session-context compatibility.
+
+Before private data is introduced, validate registration and email verification, sign-in/sign-out, password reset, session behavior, server-side identity verification, and secure binding of the verified user identity to PostgreSQL RLS context. Use least-privilege database roles and safely scope identity/context for every transaction when connections are pooled. Never expose a database URL, password, token, or other secret in browser code or `VITE_*` variables. Normal user requests must not use a privileged role that bypasses RLS. Keep test and production environments/data separate, choose an EU region where available, use versioned migrations, and minimize personal data for GDPR obligations. Add file storage only when a specific need is approved; it is not part of this decision.
+
+The conceptual relational model below remains unchanged. Stage #00 has no Neon integration, project, dependency, database, migrations, auth configuration, or business tables. Re-check current Neon Auth, pooling, RLS, and Workers compatibility documentation before stage #01 implementation.
 
 TanStack Query and Zod may be introduced when real data features arrive, after their use is justified by the feature. They are intentionally absent in stage #00. Database migrations must be version controlled. Test and production projects/data must remain separate.
 

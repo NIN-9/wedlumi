@@ -136,7 +136,10 @@ function PortalPreview() {
         <aside className="portal-sidebar">
           <div className="sidebar-heading">
             <p className="eyebrow">{t('portalWorkspace')}</p>
-            <h1>{t('portalTitle')}</h1>
+            <h1 aria-label={t('portalTitle')}>
+              <span className="sidebar-title-desktop">{t('portalTitleDesktopFirst')}<br />{t('portalTitleSecond')}</span>
+              <span className="sidebar-title-mobile">{t('portalTitle')}</span>
+            </h1>
           </div>
           <nav aria-label={t('portalNavigation')}>
             <ul className="portal-nav-list">

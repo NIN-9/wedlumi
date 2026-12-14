@@ -1,27 +1,29 @@
 # Etapp #00 — visuell granskning
 
-Helsidesskärmbilder för produktägarens granskning av startsidan och planeringsportalen. De är tagna från projektets lokala produktionsbuild efter korrigeringen, vid 1440 × 1000 px (desktop) och 390 × 844 px (mobil). De visar inte Cloudflare Preview.
+Helsidesskärmbilder av startsidan och planeringsportalens designförhandsvisning, tagna från den lokala produktionsbuilden efter overflow- och sigillkorrigeringen. De visar inte Cloudflare Preview. Desktop och surfplatta är 1440 × 1000 respektive 768 × 1000 px; mobil är 390 × 844 px.
 
 ## Startsida — svenska
 
-![Startsida på svenska, desktop](home-svenska-desktop.png)
+| Desktop | Surfplatta | Mobil |
+| --- | --- | --- |
+| ![Startsida svenska, desktop](home-svenska-desktop.png) | ![Startsida svenska, surfplatta](home-svenska-tablet.png) | ![Startsida svenska, mobil](home-svenska-mobile.png) |
 
-![Startsida på svenska, mobil](home-svenska-mobile.png)
+## Home page — English
 
-## Startsida — engelska
-
-![Home page in English, desktop](home-english-desktop.png)
-
-![Home page in English, mobile](home-english-mobile.png)
+| Desktop | Tablet | Mobile |
+| --- | --- | --- |
+| ![Home page in English, desktop](home-english-desktop.png) | ![Home page in English, tablet](home-english-tablet.png) | ![Home page in English, mobile](home-english-mobile.png) |
 
 ## Planeringsportal — svenska
 
-![Planeringsportal på svenska, desktop](portal-svenska-desktop.png)
-
-![Planeringsportal på svenska, mobil](portal-svenska-mobile.png)
+| Desktop | Surfplatta | Mobil |
+| --- | --- | --- |
+| ![Planeringsportal svenska, desktop](portal-svenska-desktop.png) | ![Planeringsportal svenska, surfplatta](portal-svenska-tablet.png) | ![Planeringsportal svenska, mobil](portal-svenska-mobile.png) |
 
 ## Planning portal — English
 
-![Planning portal in English, desktop](portal-english-desktop.png)
+| Desktop | Tablet | Mobile |
+| --- | --- | --- |
+| ![Planning portal in English, desktop](portal-english-desktop.png) | ![Planning portal in English, tablet](portal-english-tablet.png) | ![Planning portal in English, mobile](portal-english-mobile.png) |
 
-![Planning portal in English, mobile](portal-english-mobile.png)
+The E2E suite checks all supported viewport widths (320, 375, 390, 768, 1024 and 1440 CSS pixels). These three screenshots per route and language provide representative page-level visual references.

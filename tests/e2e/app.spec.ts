@@ -180,7 +180,46 @@ for (const width of [320, 375, 390, 768, 1024, 1440]) {
         }));
         expect(dimensions.document, `${route} overflows at ${width}px (${language}): ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
         expect(dimensions.body, `${route} body overflows at ${width}px (${language}): ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
+
+        if (route === '/planera') {
+          const componentOverflows = await page.evaluate(() => {
+            const selectors = [
+              '.portal-shell', '.portal-sidebar', '.sidebar-heading', '.sidebar-heading h1',
+              '.portal-sidebar nav', '.portal-nav-list', '.portal-nav-list li', '.sidebar-item',
+              '.coming-soon', '.portal-main', '.portal-main > h2', '.portal-intro',
+              '.preview-warning', '.preview-warning p', '.agenda', '.agenda-heading',
+              '.day-list', '.day-row', '.day-date', '.day-name', '.day-time',
+            ];
+            return selectors.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((element, index) => {
+              const rect = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              if (style.display === 'none') return [];
+              if (element.scrollWidth <= element.clientWidth + 1 && rect.left >= -1 && rect.right <= innerWidth + 1) return [];
+              return [{ selector, index, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth, left: rect.left, right: rect.right }];
+            }));
+          });
+          expect(componentOverflows, `/planera components overflow at ${width}px (${language})`).toEqual([]);
+        }
       }
     });
   }
+}
+
+for (const width of [390, 768, 1440]) {
+  test(`approved seal is centered and proportionate at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const geometry = await page.locator('.seal-field').evaluate((field) => {
+      const fieldRect = field.getBoundingClientRect();
+      const imageRect = field.querySelector('img')!.getBoundingClientRect();
+      return {
+        ratio: imageRect.width / fieldRect.width,
+        centerOffsetX: imageRect.left + imageRect.width / 2 - (fieldRect.left + fieldRect.width / 2),
+        centerOffsetY: imageRect.top + imageRect.height / 2 - (fieldRect.top + fieldRect.height / 2),
+      };
+    });
+    expect(geometry.ratio).toBeCloseTo(0.64, 2);
+    expect(Math.abs(geometry.centerOffsetX)).toBeLessThanOrEqual(1);
+    expect(Math.abs(geometry.centerOffsetY)).toBeLessThanOrEqual(1);
+  });
 }

@@ -80,7 +80,7 @@ Before stage #00 can be marked ready to merge, restore outbound access from the 
 
 ## Cost and external services
 
-No paid service is enabled. No Supabase, Resend, domain, production secret, database or authentication service is configured in this stage. Do not change unrelated Cloudflare resources or existing project infrastructure.
+No paid service is enabled. No database or authentication service is configured in this stage. Neon PostgreSQL and Neon Auth (Better Auth) are the approved future Wedlumi direction, but no Neon project, integration, dependency or credential is present. Resend, domain, production secrets and real user data are also absent. Do not change unrelated Cloudflare resources or existing project infrastructure.
 
 ## Stage #00 design and UX correction — 2026-12-12
 
@@ -102,3 +102,27 @@ Local verification for this correction:
 The Cloudflare Preview must be confirmed against the pushed current PR-head through the deployment metadata after this correction is pushed. Live page content remains unverified from this Cloud environment: its earlier browser attempt returned `net::ERR_TUNNEL_CONNECTION_FAILED`, and `workers.dev` is not present in the environment's outbound host allowlist. Do not treat local Playwright results or matching Cloudflare commit metadata as live browser verification.
 
 **Current stage status: `BLOCKED`** pending live-preview checks on `/`, `/planera`, direct navigation, both language states and desktop/mobile layout from a browser environment with access to Workers.dev, followed by product-owner acceptance. Exact Cloudflare and GitHub results for the final pushed PR-head are recorded in the PR and delivery report. No merge or production deployment has been made, and stage #01 has not started.
+
+## Etapp #00 — slutlig design- och arkitekturkorrigering — 2026-12-14
+
+The Swedish portal sidebar overflow came from the long, unbreakable `Planeringsportalen` heading at 34 px inside a narrower desktop sidebar. Before the fix, the heading and sidebar content exceeded their own widths at 768, 1024 and 1440 px, even though the document itself did not overflow. The desktop title is now split into two localized lines; its accessible name and compact mobile presentation retain the complete phrase. Browser assertions measure the shell, sidebar, title, navigation, content headings and schedule rows individually.
+
+The supplied seal SVG remains unchanged. Its concentric artwork is centered in its 400 × 400 viewBox. The image box now uses explicit center positioning and a 64% seal-field size; browser checks confirm the box center within one CSS pixel at 390, 768 and 1440 px. No print-specific stylesheet, browser print action, or application PDF export implementation was found. Print-media emulation of `/planera` was checked in Swedish and English at 320, 375, 390, 768, 1024 and 1440 px without document or component horizontal overflow.
+
+The product owner selected Neon PostgreSQL for Wedlumi on 2026-12-14 because the available Supabase free projects are exhausted. Neon Auth (Better Auth) is the intended auth option. This is a future architecture decision only: stage #00 has no Neon integration, project, dependency, credentials, migrations, auth or database objects. `ARCHITECTURE.md`, `SECURITY.md`, `PRODUCT_SPEC.md`, `ROADMAP.md` and `README.md` record the decision and the stage #01 validation gates, including current official Neon/Workers compatibility checks, account lifecycle, server-side identity validation, safe per-transaction RLS context under pooling, least-privilege roles, two-account and negative authorization tests, cache clearing, separated environments, EU region preference and GDPR data minimization. Historic Supabase references about the separate Livskoll repository remain explicitly historical and are not the Wedlumi architecture.
+
+Visual review artifacts were captured from the local production build for `/` and `/planera`, in Swedish and English, at 1440 × 1000, 768 × 1000 and 390 × 844. They are linked in `docs/visual-review/etapp-00/README.md` and are not Cloudflare captures.
+
+Local verification after the correction:
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Passed. |
+| `npm run lint` | Passed. |
+| `npm test` | Passed: 4 unit tests. |
+| `npm run build` | Passed. |
+| `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4175 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e` | Passed: 22 Chromium tests against the local production build, including direct routes, both languages, component overflow at all six widths, browser errors and seal centering at mobile/tablet/desktop sizes. |
+| Print-media layout emulation | Passed at all six widths for both languages; no application PDF-export feature exists. |
+| Full-page screenshot review | Captured and inspected at desktop, tablet and mobile sizes for both routes and both languages. |
+
+The latest `git`/PR head, GitHub Actions run and Cloudflare Preview deployment must be recorded here after the final push. Deployment metadata can confirm the build revision and address, but the live Preview content still requires a browser with Workers.dev access. The existing Cloud environment previously returned `net::ERR_TUNNEL_CONNECTION_FAILED` and does not allow outbound access to `workers.dev`; do not use local screenshots or matching deployment metadata as a substitute. Keep delivery status `BLOCKED` until `/`, `/planera`, direct links, language switching and responsive layout are verified in the actual Preview and product-owner acceptance is recorded. Do not merge, deploy production, enable paid services, or begin stage #01.
