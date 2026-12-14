@@ -31,6 +31,13 @@ XDG_CONFIG_HOME=/tmp/wedlumi-wrangler-config npx wrangler deploy --dry-run
 
 Local results on this branch: `npm run typecheck` passed; `npm run lint` passed; `npm test` passed (1 file, 4 tests); `npm run build` passed; Wrangler `deploy --dry-run` passed and packaged 29 assets; Playwright passed (14 Chromium tests) against the local production build, with the Auth session mocked as anonymous. The browser suite covers both languages, account/portal entry, invitation fragment removal, direct routes, console errors, keyboard focus and horizontal overflow at six widths. It does not exercise real Auth, Worker API, database or RLS behavior. Vite reports a 502.25 kB minified main JavaScript chunk.
 
+### Current branch preview and CI snapshot
+
+- Cloudflare branch Preview deployed `feat/etapp-01-auth-wedding-projects` for commit `4314abcfb885180cdf4c4965e26f798266707049`: [https://85acd845-wedlumi.nin9.workers.dev](https://85acd845-wedlumi.nin9.workers.dev). Cloudflare reports the deployment as successful.
+- GitHub Actions CI run [49289558873](https://github.com/NIN-9/wedlumi/actions/runs/49289558873) passed for that commit.
+- A direct request from this workspace to the preview failed at its outbound proxy with `CONNECT tunnel failed, response 403`; live page, browser security headers, authenticated routes and visual rendering could not be inspected here.
+- No preview runtime credential is configured: the `wedlumi_app` role has no password. No synthetic test mailboxes were supplied. Do not treat the deployed static Worker as a tested authenticated service until preview secrets and mailboxes are provisioned and the acceptance protocol below passes.
+
 ### Preview configuration gates
 
 Before using personal data, provision isolated preview bindings and secrets in Cloudflare's preview environment only:
