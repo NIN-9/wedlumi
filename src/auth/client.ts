@@ -13,7 +13,7 @@ export function captureInviteFromFragment(): string | null {
   const token = fragment.get('invite');
   if (token) {
     pendingInviteToken = token;
-    clearInviteReopenReminder();
+    setInviteReopenReminder();
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
   }
   return pendingInviteToken;
@@ -36,6 +36,6 @@ export function consumeInviteReopenReminder(): boolean {
   return required;
 }
 
-function clearInviteReopenReminder(): void {
+export function clearInviteReopenReminder(): void {
   if (typeof window !== 'undefined') window.sessionStorage.removeItem(inviteReopenReminderKey);
 }

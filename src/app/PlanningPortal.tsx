@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { auth, captureInviteFromFragment, clearPendingInvite, consumeInviteReopenReminder, setInviteReopenReminder } from '../auth/client';
+import { auth, captureInviteFromFragment, clearInviteReopenReminder, clearPendingInvite, consumeInviteReopenReminder, setInviteReopenReminder } from '../auth/client';
 
 type Wedding = {
   id: string;
@@ -126,7 +126,7 @@ export function PlanningPortal() {
   const [inviteToken, setInviteToken] = useState<string | null>(() => captureInviteFromFragment());
   const [inviteConfirmed, setInviteConfirmed] = useState(false);
   const [inviteWrongAccount, setInviteWrongAccount] = useState(false);
-  const [inviteReopenRequired, setInviteReopenRequired] = useState(() => consumeInviteReopenReminder());
+  const [inviteReopenRequired, setInviteReopenRequired] = useState(() => inviteToken ? false : consumeInviteReopenReminder());
   const [forceSignedOut, setForceSignedOut] = useState(false);
   const [inviteUrl, setInviteUrl] = useState('');
   const [profileOwnerId, setProfileOwnerId] = useState('');
@@ -141,6 +141,7 @@ export function PlanningPortal() {
         setInviteToken(token);
         setInviteConfirmed(false);
         setInviteWrongAccount(false);
+        setInviteReopenRequired(false);
       }
     }
     window.addEventListener('hashchange', resumeInviteFromLink);
@@ -236,7 +237,7 @@ export function PlanningPortal() {
 
   async function acceptInvite() {
     if (!inviteToken || !inviteConfirmed) return; setBusy(true); setError('');
-    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); await reload(); setNotice('invitationAccepted'); }
+    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); clearInviteReopenReminder(); setInviteReopenRequired(false); setInviteToken(null); setInviteConfirmed(false); await reload(); setNotice('invitationAccepted'); }
     catch (caught) {
       const key = errorKey(caught);
       setError(key === 'email_mismatch' ? '' : key);
@@ -308,6 +309,7 @@ export function PlanningPortal() {
       </header>
       <section className="planning-content">
         <div className="planning-heading"><div><p className="eyebrow">{t('portalWorkspace')}</p><h1>{t('portalTitle')}</h1></div></div>
+        {!inviteToken && inviteReopenRequired && <p role="status">{t('inviteReopenAfterSwitch')}</p>}
         {inviteToken && <aside className="invite-banner"><div><strong>{t('pendingInvitationTitle')}</strong><p>{t('pendingInvitationBody')}</p><p><strong>{t('signedInAccount')}</strong> {session.data.user.email}</p>
           {inviteWrongAccount ? <p role="alert">{t('inviteWrongAccount')}</p> : null}
           {inviteWrongAccount && <button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('switchAccount')}</button>}

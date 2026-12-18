@@ -167,9 +167,11 @@ test('reopening a fresh invitation link restores the invitation prompt for the c
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Planeringsportalen' })).toBeVisible();
   await expect(page.getByText('Du har en projektinbjudan', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Öppna den ursprungliga inbjudningslänken igen');
   await page.goto(`/planera/#invite=${token}`);
   await expect(page.getByText('Du har en projektinbjudan', { exact: true })).toBeVisible();
   await expect(page.locator('.account-email')).toHaveText('account-b@example.test');
+  await expect(page.getByText(/Öppna den ursprungliga inbjudningslänken igen/)).toHaveCount(0);
 });
 
 test('invite link copy is separate from the required email form', async ({ page }) => {
