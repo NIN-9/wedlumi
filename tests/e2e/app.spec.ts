@@ -106,6 +106,56 @@ test('invitation fragment is removed from the address bar and browser storage', 
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage].map((storage) => Object.entries(storage))))).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
 });
 
+test('invite link copy is separate from the required email form', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: (text: string) => { localStorage.setItem('copied-invite-test', text); return Promise.resolve(); } },
+    });
+  });
+  await page.route('**/api/auth/get-session**', (route) => route.fulfill({ json: {
+    user: { id: 'synthetic-user-a', name: 'Test Account A', email: 'account-a@example.test', emailVerified: true },
+    session: { id: 'synthetic-session-a', userId: 'synthetic-user-a', expiresAt: '2099-01-01T00:00:00.000Z' },
+  } }));
+  await page.route('**/api/profile', (route) => route.fulfill({ json: { profile: { id: 'synthetic-profile-a', display_name: 'Test Account A', language_preference: 'sv' } } }));
+  await page.route('**/api/weddings', (route) => route.fulfill({ json: { weddings: [{
+    id: 'synthetic-wedding-a', name: 'Test Wedding A', partnerNames: [], weddingDate: null,
+    timezone: 'Europe/Stockholm', currency: 'SEK', language: 'sv', updatedAt: '2099-01-01T00:00:00.000Z',
+  }] } }));
+  await page.route('**/api/weddings/synthetic-wedding-a/members', (route) => route.fulfill({ json: { members: [{
+    id: 'synthetic-profile-a', displayName: 'Test Account A', isCurrentUser: true, role: 'owner', joinedAt: '2099-01-01T00:00:00.000Z',
+  }] } }));
+  await page.route('**/api/weddings/synthetic-wedding-a/invitations', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ json: { invitation: {
+        id: 'synthetic-invite-a-b', inviteUrl: 'https://example.test/planera/#invite=synthetic-token',
+      } } });
+    } else {
+      await route.fulfill({ json: { invitations: [] } });
+    }
+  });
+
+  await page.goto('/planera');
+  await expect(page.getByRole('heading', { level: 1, name: 'Planeringsportalen' })).toBeVisible();
+  await page.getByLabel('Bjud in via e-postadress').fill('account-b@example.test');
+  await page.getByRole('button', { name: 'Skapa inbjudan' }).click();
+
+  const linkField = page.getByLabel('Inbjudningslänk');
+  const copyButton = page.getByRole('button', { name: 'Kopiera länken' });
+  await expect(linkField).toHaveValue('https://example.test/planera/#invite=synthetic-token');
+  await expect(copyButton).toBeVisible();
+  await expect(page.getByLabel('Bjud in via e-postadress')).toHaveValue('');
+  await copyButton.click();
+  await expect(page.getByRole('status')).toContainText('Inbjudningslänken har kopierats.');
+  expect(await page.evaluate(() => localStorage.getItem('copied-invite-test'))).toBe('https://example.test/planera/#invite=synthetic-token');
+  const linkBox = await linkField.boundingBox();
+  const copyBox = await copyButton.boundingBox();
+  expect(linkBox).not.toBeNull();
+  expect(copyBox).not.toBeNull();
+  expect(copyBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height);
+});
+
 test('keyboard navigation exposes a visible focus indicator', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');

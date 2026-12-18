@@ -6,7 +6,7 @@
 
 **Feature branch:** `feat/etapp-01-auth-wedding-projects`
 **Pull request:** #2, `Etapp #01: Neon authentication and shared wedding projects`, targeting `main` (draft while live acceptance/configuration is incomplete).
-**Current status:** `BLOCKED` pending isolated Cloudflare preview configuration and real-browser acceptance using three authorized synthetic accounts. No merge or production deployment is authorized.
+**Current status:** `BLOCKED` pending real Neon Auth/email/session and A/B/C browser acceptance plus Cloudflare Worker CPU evidence. No merge or production deployment is authorized.
 
 ### Implementation
 
@@ -14,7 +14,7 @@
 - The Cloudflare Worker hosts the same-origin Auth proxy and private APIs; static assets continue to use SPA fallback. Every private API verifies the Auth session server-side and requires a verified email.
 - Migration `migrations/0001_shared_wedding_projects.sql` creates profiles, weddings, owners/members and expiring/revocable email-bound project invitations. It remains applied history. Forward migration `migrations/0002_auth_and_membership_corrections.sql` adds the `expired` invitation state, replaces Auth profile and membership routines with explicit column projections, and preserves preferred profile names. RLS is enabled and forced. The runtime role has `NOBYPASSRLS`; verified user context is transaction-local and scoped to each query transaction.
 - Invite links contain a 256-bit random token in the URL fragment. Only its SHA-256 hash is stored; the recipient must sign in with the invited verified email. Owners can revoke a pending link; one of multiple owners can leave.
-- Migrations `0001` and `0002` were applied to the designated Neon test branch only. Read-only catalog checks confirmed `wedlumi_app` is login-enabled, non-superuser, non-inheriting, `NOBYPASSRLS`, and has no membership in the migration or policy role; `wedlumi_policy` is a non-login role. The runtime role has no password configured yet. Production database/Auth settings and secrets are not configured by this feature branch.
+- Migrations `0001` and `0002` were applied to the designated Neon test branch only. Read-only catalog checks confirmed `wedlumi_app` is login-enabled, non-superuser, non-inheriting, `NOBYPASSRLS`, and has no membership in the migration or policy role; `wedlumi_policy` is a non-login role. A random test-only runtime password is configured in the Cloudflare Preview secret binding; its value is not in the repository or report. Production database/Auth settings and secrets are not configured by this feature branch.
 
 ### Local setup and checks
 
@@ -29,20 +29,20 @@ npm run build
 XDG_CONFIG_HOME=/tmp/wedlumi-wrangler-config npx wrangler deploy --dry-run
 ```
 
-Correction validation passed typecheck, lint, Vitest (23 tests), production build and Playwright Chromium (23 tests) against a local production preview. The E2E run restores bilingual home-copy and seal-centering checks from #00 and checks private portal/account layouts at six widths in both languages. A reproducible PostgreSQL policy test is in `tests/db/rls.integration.sql`; the opt-in concurrent runtime test is `npm run test:db:concurrency`. Direct Neon test-branch checks verified A/B membership, C isolation, name preservation, expired-token rejection, re-invitation, duplicate-invite race handling and concurrent last-owner exit. These are DB-function/RLS tests, not browser Auth or email-delivery acceptance.
+Correction validation passed typecheck, lint, Vitest (24 tests), production build and Playwright Chromium (24 tests) against a local production preview. The E2E run restores bilingual home-copy and seal-centering checks from #00, checks private portal/account layouts at six widths in both languages, and verifies that invite-link copying works independently of the required invite-email form. A reproducible PostgreSQL policy test is in `tests/db/rls.integration.sql`; the opt-in concurrent runtime test is `npm run test:db:concurrency`. Direct Neon test-branch checks verified A/B membership, C isolation, name preservation, expired-token rejection, re-invitation, duplicate-invite race handling and concurrent last-owner exit. These are DB-function/RLS tests, not browser Auth or email-delivery acceptance.
 
-### Current branch preview and CI snapshot
+### Current branch Preview and CI snapshot
 
-- The stable Cloudflare branch Preview is `https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev`; Neon Auth already trusts that exact origin. Verify the latest pushed commit's preview deployment metadata before using it.
-
-- The stable Cloudflare branch Preview is `https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev`; Neon Auth already trusts that exact origin. The latest inspected preview deployment currently serves code tag `9cbbc0a`; confirm it advances to the pushed correction head before testing.
-- Previous GitHub Actions run [49289880765](https://github.com/NIN-9/wedlumi/actions/runs/49289880765) passed for the earlier stage #01 head. Recheck CI after this correction is pushed.
-- This environment's outbound proxy rejects `workers.dev` requests with `CONNECT tunnel failed, response 403`; live preview UI, browser headers and authenticated routes have not been verified from here.
-- No preview runtime credential is configured: `wedlumi_app` has no password. Three owner-controlled test addresses are available. Configure secrets only on the exact feature Preview deployment before attempting Auth acceptance; do not treat static deployment metadata as authenticated-service verification.
+- The stable Cloudflare branch Preview is `https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev`; Neon Auth trusts that exact origin. Preview deployment #5 (`434bedd8-49d6-4540-ba2a-f58cc4036df5`) reports commit SHA `6d8db74dd5ca1119ee137d2686513ed14f74007e` and tag `6d8db74`, matching this branch and PR head. Its unique deployment URL is `https://434bedd8-wedlumi.nin9.workers.dev`.
+- The inspected Preview deployment has `APP_ENV=preview`, the expected `APP_ORIGIN` and test Neon Auth URL, plus `ASSETS`, `DATABASE_URL` (secret) and `NEON_AUTH_COOKIE_SECRET` (secret). Only the exact feature Preview deployment has these test bindings; production bindings were not changed.
+- The Cloud environment uses restricted egress with the package-manager preset and the exact stable Preview hostname allowed. The active task instance needed the published host grant applied; direct HTTPS now returns 200. Browser inspection confirms the Wedlumi home page and planning/account routes load.
+- Anonymous GETs to `/api/profile` and `/api/weddings` return 401 with `Cache-Control: no-store`. Accounts A and B have completed signup and email verification with distinct Neon user IDs. B has an active session; A has no currently active session. Both have an app profile and one wedding membership, but those memberships are not yet shared. Sign-in/reset flows, invite acceptance, authenticated API coverage, and C isolation remain unverified.
+- A Preview usability issue showed the invite-create submit button and copy action too similarly, with the copy area nearly touching the form. The local fix labels creation separately, gives the copy action a prominent button, removes the negative spacing, and selects the link with a manual-copy notice if Clipboard API access is denied. A mocked authenticated Chromium E2E covers the copy action after the required email field has reset. This fix is local and is not on the deployed Preview until the existing PR branch is updated.
+- GitHub Actions run [49296779141](https://github.com/NIN-9/wedlumi/actions/runs/49296779141) passed for this PR head. The last full local correction run passed typecheck, lint, Vitest (24 tests), build, Wrangler dry-run and Playwright Chromium (23 tests); see the changelog for the test split.
 
 ### Preview configuration gates
 
-Before using personal data, provision isolated preview bindings and secrets in Cloudflare's preview environment only:
+The isolated Preview bindings and secrets are provisioned on the feature Preview only:
 
 - `APP_ENV=preview`
 - `APP_ORIGIN` equal to the exact branch preview origin
@@ -54,15 +54,15 @@ Never reuse preview values in production. Do not print secret values. Verify tha
 
 ### Manual acceptance protocol
 
-Run this protocol only against the Cloudflare branch preview and the isolated Neon test branch. The product owner supplied three separate Gmail plus-addresses for **Account A**, **Account B** and **Account C**. Verify Neon Auth creates three distinct user IDs after signup; do not infer identity separation from the mailbox aliases. Use separate browser contexts and synthetic wedding details. The first verification OTPs require the product owner to retrieve and enter codes from Gmail; no password or OTP is stored in this repository or report.
+Run this protocol only against the Cloudflare branch Preview and the isolated Neon test branch. The product owner supplied three separate Gmail plus-addresses for **Account A**, **Account B** and **Account C**. Verify Neon Auth creates three distinct user IDs after signup; do not infer identity separation from the mailbox aliases. Use separate browser contexts and synthetic wedding details. The owner retrieves and enters verification OTPs from Gmail; no password or OTP is stored in this repository or report. Accounts A and B are registered and verified with distinct user IDs. B has an active Auth session; A has no currently active session. Each has an app profile and one wedding membership, with no shared wedding membership yet. Account C remains pending. The attempted shared-desktop connection is unavailable, so continue via the owner's separate browser contexts.
 
-1. Open the branch preview in a clean browser profile. Create Account A, receive and submit the verification OTP, sign out, sign in, and verify password-reset OTP flow. Confirm an unverified session cannot access `/api/profile` or any project endpoint.
+1. Accounts A and B signup and email verification are complete. In A's browser context, verify session restoration, protected APIs, sign-in and password-reset OTP. Confirm an unverified session cannot access `/api/profile` or any project endpoint.
 2. As A, create two synthetic projects, change one project's names/date/timezone/currency/language, switch between both, and confirm the values persist after reload. Confirm the other project does not show the changed values.
-3. As A, invite B's mailbox to project one. Open the invitation in a second clean profile, sign up and verify B, accept the invite, and confirm both A and B see the same project and owner membership. Confirm B cannot access project two or any identifier belonging to it by direct API request.
+3. As A, invite B's mailbox to project one. Open the invitation in B's separate profile, accept it, and confirm both A and B see the same project and owner membership. Confirm B cannot access project two or any identifier belonging to it by direct API request.
 4. As A, invite C to project one, revoke the invitation, and confirm C cannot accept it. Create a fresh invitation to C and confirm a verified account with a different email cannot accept it; C can accept only after signing into the matching mailbox. Verify the invitation stops working after seven days using database time or a controlled test fixture, and verify reuse after acceptance is rejected.
 5. Confirm the last remaining owner cannot leave. With A and B as owners, confirm one can leave and the remaining owner still has access. Confirm the remaining owner cannot leave until another owner joins.
 6. Sign out and account-switch in the same profile. Confirm no prior account's projects, member list, invitations or pending invite token appears. Confirm invitation tokens are absent from URL/history after capture, are not in local/session storage, and never appear in Worker logs or referrer headers.
-7. Inspect browser network and storage, Worker logs, and Auth/DB records for secret or token exposure. Measure the heaviest Worker request CPU time against the Cloudflare plan limit. Check browser console, direct navigation to `/planera` and `/konto`, narrow viewport layout, Swedish/English text, and private response `Cache-Control: no-store`.
+7. Inspect browser network and storage, Worker logs, and Auth/DB records for secret or token exposure. Measure the heaviest Worker request CPU time against the Cloudflare plan limit. Check browser console, direct navigation to `/planera` and `/konto`, narrow viewport layout, Swedish/English text, and private response `Cache-Control: no-store`. The anonymous private-route smoke test currently passes (401 plus `no-store` for profile and project listing). A Cloudflare GraphQL sample tagged `isPreview=1` and `previewSlug=feat-etapp-01-auth-wedding-projects` returned 9 invocations in the sample window, 0 errors, and a maximum observed `cpuTime` of 5,708 µs (5.708 ms). The sample includes static/auth-preflight requests; it does not yet include authenticated project operations. The account's effective CPU limit is not confirmed, so this is preliminary evidence, not the final limit comparison.
 
 Record each case as pass/fail with timestamp, preview commit, browser/version and non-personal evidence. If any security case fails, do not accept or merge. Remove synthetic test accounts/data after evidence is recorded, without deleting shared project data before its audit is complete.
 

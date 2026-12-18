@@ -270,10 +270,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--espresso); outl
 .member-list li, .invite-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5dbce; }
 .member-list li > span:last-child { color: #695b50; font-size: .9rem; }
 .invite-list small { display: block; margin-top: 3px; color: #695b50; }
-.invite-link { display: flex; align-items: end; gap: 14px; margin: -8px 0 20px; }
-.invite-link label { display: grid; flex: 1 1 auto; min-width: 0; gap: 7px; font-size: .94rem; }
+.invite-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; margin: 18px 0 20px; }
+.invite-link label { display: grid; min-width: 0; gap: 7px; font-size: .94rem; }
 .invite-link input { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #aa9b90; background: #fff; color: inherit; font: inherit; }
 .invite-link input:focus-visible { outline: 3px solid #b49a70; outline-offset: 2px; }
+.invite-link .button { min-height: 46px; }
 .invite-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .invite-banner { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 20px; margin: 0 0 24px; border: 1px solid #b49a70; background: #f3eddf; }
 .invite-banner p { margin: 4px 0 0; }
@@ -285,7 +286,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--espresso); outl
   .form-row, .planning-columns { grid-template-columns: minmax(0, 1fr); }
   .project-switcher { display: grid; gap: 8px; }
   .invite-form { grid-template-columns: minmax(0, 1fr); }
-  .invite-link { align-items: flex-start; flex-direction: column; }
+  .invite-link { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .invite-link .button { width: 100%; }
   .invite-banner { align-items: flex-start; flex-direction: column; }
   .planning-user { gap: 8px; justify-content: flex-end; text-align: right; }
 }

@@ -127,6 +127,7 @@ export function PlanningPortal() {
   const [inviteUrl, setInviteUrl] = useState('');
   const [profileOwnerId, setProfileOwnerId] = useState('');
   const previousUserId = useRef<string | null>(null);
+  const inviteLinkInput = useRef<HTMLInputElement>(null);
   const selected = useMemo(() => weddings.find((wedding) => wedding.id === selectedId) ?? null, [selectedId, weddings]);
 
   const reload = useCallback(async (initialDisplayName = '') => {
@@ -229,6 +230,19 @@ export function PlanningPortal() {
     finally { setBusy(false); }
   }
 
+  async function copyInviteLink() {
+    if (!inviteUrl) return;
+    setError('');
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setNotice('invitationCopied');
+    } catch {
+      inviteLinkInput.current?.focus();
+      inviteLinkInput.current?.select();
+      setNotice('copyLinkFallback');
+    }
+  }
+
   async function revokeInvite(id: string) {
     if (!selected) return; setBusy(true); setError('');
     try { await api(`/api/weddings/${selected.id}/invitations?id=${encodeURIComponent(id)}`, 'DELETE'); setInviteUrl(''); await reload(); setNotice('invitationRevoked'); }
@@ -278,7 +292,7 @@ export function PlanningPortal() {
           <div className="planning-columns">
             <section className="planning-section"><h2>{t('projectMembers')}</h2><ul className="member-list">{members.map((member) => <li key={member.id}><span>{member.displayName}{member.isCurrentUser ? ` · ${t('you')}` : ''}</span><span>{t('ownerRole')}</span></li>)}</ul>
               <form className="invite-form" onSubmit={(event) => void createInvite(event)}><label>{t('inviteEmail')}<input type="email" name="email" required maxLength={254} autoComplete="email" /></label><button className="button button-dark" type="submit" disabled={busy}>{t('createInvite')}</button></form>
-              {inviteUrl && <div className="invite-link"><label>{t('invitationLink')}<input readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} /></label><button className="text-button" type="button" onClick={() => void navigator.clipboard.writeText(inviteUrl).then(() => setNotice('invitationCopied')).catch(() => setError('request_failed'))}>{t('copyLink')}</button></div>}
+              {inviteUrl && <div className="invite-link"><label>{t('invitationLink')}<input ref={inviteLinkInput} readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} /></label><button className="button button-dark" type="button" onClick={() => void copyInviteLink()}>{t('copyLink')}</button></div>}
               <ul className="invite-list">{invites.map((invite) => <li key={invite.id}><span>{invite.email}<small>{t('expires')} {new Date(invite.expiresAt).toLocaleDateString()}</small></span><button className="text-button" type="button" disabled={busy} onClick={() => void revokeInvite(invite.id)}>{t('revokeInvite')}</button></li>)}</ul>
             </section>
             <section className="planning-section leave-section"><h2>{t('leaveProjectTitle')}</h2><p>{t('leaveProjectBody')}</p><button className="text-button danger-button" type="button" disabled={busy || members.length < 2} onClick={() => void leaveWedding()}>{t('leaveProject')}</button></section>
