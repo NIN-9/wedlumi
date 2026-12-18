@@ -5,7 +5,13 @@
   "main": "./src/worker.ts",
   "workers_dev": true,
   "preview_urls": true,
-  "previews": {},
+  "previews": {
+    "vars": {
+      "APP_ENV": "preview",
+      "APP_ORIGIN": "https://feat-etapp-01-auth-wedding-projects-wedlumi.nin9.workers.dev",
+      "NEON_AUTH_BASE_URL": "https://ep-withered-butterfly-bha4tl8z.neonauth.c-10.eu-central-1.aws.neon.tech/wedlumi/auth"
+    }
+  },
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
