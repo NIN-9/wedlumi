@@ -196,7 +196,9 @@ export function PlanningPortal() {
     setBusy(true);
     try {
       const reopeningInvite = Boolean(inviteToken);
-      await auth.signOut(); clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); setInviteWrongAccount(false);
+      const signOutResult = await auth.signOut();
+      if (signOutResult.error) throw signOutResult.error;
+      clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); setInviteWrongAccount(false);
       setInviteUrl(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]);
       setForceSignedOut(true);
       if (reopeningInvite) { setInviteReopenReminder(); setInviteReopenRequired(true); }
