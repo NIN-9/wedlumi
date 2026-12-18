@@ -1,6 +1,6 @@
 -- Reproducible Neon/PostgreSQL integration check for the stage #01 policy role.
--- Run against an isolated test branch as wedlumi_migrator with psql -v ON_ERROR_STOP=1.
--- The transaction rolls back every fixture, role grant, and test mutation.
+-- Run only through `node scripts/test-db-rls.mjs` on the pinned isolated test endpoint.
+-- psql runs this file as wedlumi_migrator in one session; the final ROLLBACK discards all fixtures.
 BEGIN;
 
 INSERT INTO neon_auth."user" (id, name, email, "emailVerified") VALUES
@@ -8,7 +8,6 @@ INSERT INTO neon_auth."user" (id, name, email, "emailVerified") VALUES
   ('10000000-0000-4000-8000-000000000002', 'Fixture Bea', 'fixture-b@example.test', true),
   ('10000000-0000-4000-8000-000000000003', 'Fixture Casey', 'fixture-c@example.test', true);
 
-GRANT wedlumi_app TO wedlumi_migrator;
 SET LOCAL ROLE wedlumi_app;
 SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000001', true);
 SELECT * FROM wedlumi.create_profile('Alice Preferred', 'sv');

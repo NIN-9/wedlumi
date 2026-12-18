@@ -1,9 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
+import { assertIsolatedTestDatabaseTarget } from './test-db-target.mjs';
 
 const required = [
   'WEDLUMI_TEST_DATABASE_URL',
   'WEDLUMI_TEST_MIGRATOR_DATABASE_URL',
+  'WEDLUMI_TEST_BRANCH_ID',
   'WEDLUMI_TEST_ACCOUNT_A_ID',
   'WEDLUMI_TEST_ACCOUNT_B_ID',
   'WEDLUMI_TEST_ACCOUNT_B_EMAIL',
@@ -13,6 +15,11 @@ if (missing.length) {
   console.error(`Missing required environment variables: ${missing.join(', ')}`);
   process.exit(1);
 }
+
+assertIsolatedTestDatabaseTarget([
+  ['WEDLUMI_TEST_DATABASE_URL', process.env.WEDLUMI_TEST_DATABASE_URL, 'wedlumi_app'],
+  ['WEDLUMI_TEST_MIGRATOR_DATABASE_URL', process.env.WEDLUMI_TEST_MIGRATOR_DATABASE_URL, 'wedlumi_migrator'],
+]);
 
 const app = neon(process.env.WEDLUMI_TEST_DATABASE_URL);
 const migrator = neon(process.env.WEDLUMI_TEST_MIGRATOR_DATABASE_URL);
