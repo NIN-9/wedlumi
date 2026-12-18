@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { auth, captureInviteFromFragment, clearPendingInvite } from '../auth/client';
+import { auth, captureInviteFromFragment, clearPendingInvite, consumeInviteReopenReminder, setInviteReopenReminder } from '../auth/client';
 
 type Wedding = {
   id: string;
@@ -124,11 +124,28 @@ export function PlanningPortal() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(() => captureInviteFromFragment());
+  const [inviteConfirmed, setInviteConfirmed] = useState(false);
+  const [inviteWrongAccount, setInviteWrongAccount] = useState(false);
+  const [inviteReopenRequired, setInviteReopenRequired] = useState(() => consumeInviteReopenReminder());
+  const [forceSignedOut, setForceSignedOut] = useState(false);
   const [inviteUrl, setInviteUrl] = useState('');
   const [profileOwnerId, setProfileOwnerId] = useState('');
   const previousUserId = useRef<string | null>(null);
   const inviteLinkInput = useRef<HTMLInputElement>(null);
   const selected = useMemo(() => weddings.find((wedding) => wedding.id === selectedId) ?? null, [selectedId, weddings]);
+
+  useEffect(() => {
+    function resumeInviteFromLink() {
+      const token = captureInviteFromFragment();
+      if (token) {
+        setInviteToken(token);
+        setInviteConfirmed(false);
+        setInviteWrongAccount(false);
+      }
+    }
+    window.addEventListener('hashchange', resumeInviteFromLink);
+    return () => window.removeEventListener('hashchange', resumeInviteFromLink);
+  }, []);
 
   const reload = useCallback(async (initialDisplayName = '') => {
     const [profileResult, weddingResult] = await Promise.all([
@@ -151,14 +168,14 @@ export function PlanningPortal() {
       });
     }
     previousUserId.current = userId;
-    if (user) {
+    if (user && !forceSignedOut) {
       // Start after this effect completes; reload updates React state after its network requests.
       void Promise.resolve().then(() => reload(user.name)).then(() => setProfileOwnerId(user.id)).catch((caught) => setError(errorKey(caught)));
     }
     else {
       void Promise.resolve().then(() => { setProfileOwnerId(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]); });
     }
-  }, [reload, session.data?.user]);
+  }, [forceSignedOut, reload, session.data?.user]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -177,7 +194,13 @@ export function PlanningPortal() {
 
   async function signOut() {
     setBusy(true);
-    try { await auth.signOut(); clearPendingInvite(); setInviteToken(null); setInviteUrl(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]); }
+    try {
+      const reopeningInvite = Boolean(inviteToken);
+      await auth.signOut(); clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); setInviteWrongAccount(false);
+      setInviteUrl(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]);
+      setForceSignedOut(true);
+      if (reopeningInvite) { setInviteReopenReminder(); setInviteReopenRequired(true); }
+    }
     catch { setError('auth_request_failed'); }
     finally { setBusy(false); }
   }
@@ -210,9 +233,13 @@ export function PlanningPortal() {
   }
 
   async function acceptInvite() {
-    if (!inviteToken) return; setBusy(true); setError('');
-    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); setInviteToken(null); await reload(); setNotice('invitationAccepted'); }
-    catch (caught) { setError(errorKey(caught)); }
+    if (!inviteToken || !inviteConfirmed) return; setBusy(true); setError('');
+    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); await reload(); setNotice('invitationAccepted'); }
+    catch (caught) {
+      const key = errorKey(caught);
+      setError(key === 'email_mismatch' ? '' : key);
+      if (key === 'email_mismatch') setInviteWrongAccount(true);
+    }
     finally { setBusy(false); }
   }
 
@@ -267,19 +294,23 @@ export function PlanningPortal() {
     finally { setBusy(false); }
   }
 
-  if (session.isPending || (session.data?.user && profileOwnerId !== session.data.user.id)) return <main className="portal-loading" role="status">{t('loading')}</main>;
-  if (!session.data?.user) return <main className="portal-loading"><h1>{t('portalPrivateTitle')}</h1><p>{t('portalPrivateBody')}</p><Link className="button button-dark" to="/konto">{t('accountLogin')}</Link></main>;
+  if (session.isPending || (!forceSignedOut && session.data?.user && profileOwnerId !== session.data.user.id)) return <main className="portal-loading" role="status">{t('loading')}</main>;
+  if (forceSignedOut || !session.data?.user) return <main className="portal-loading"><h1>{t('portalPrivateTitle')}</h1><p>{t('portalPrivateBody')}</p>{inviteToken && <p role="status">{t('inviteSignInResume')}</p>}{inviteReopenRequired && <p role="status">{t('inviteReopenAfterSwitch')}</p>}<Link className="button button-dark" to="/konto">{t('accountLogin')}</Link></main>;
   if (!session.data.user.emailVerified) return <main className="portal-loading"><h1>{t('verifyBeforePlanning')}</h1><p>{t('verifyBeforePlanningBody')}</p><Link className="button button-dark" to="/konto">{t('accountLogin')}</Link></main>;
 
   return (
     <main className="planning-app">
       <header className="planning-header">
         <Link to="/" className="planning-brand">Wedlumi</Link>
-        <div className="planning-user"><span>{profile?.display_name || session.data.user.name}</span><button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('signOut')}</button></div>
+        <div className="planning-user"><span>{profile?.display_name || session.data.user.name}<small className="account-email">{session.data.user.email}</small></span><button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('signOut')}</button></div>
       </header>
       <section className="planning-content">
         <div className="planning-heading"><div><p className="eyebrow">{t('portalWorkspace')}</p><h1>{t('portalTitle')}</h1></div></div>
-        {inviteToken && <aside className="invite-banner"><div><strong>{t('pendingInvitationTitle')}</strong><p>{t('pendingInvitationBody')}</p></div><button className="button button-dark" type="button" onClick={() => void acceptInvite()} disabled={busy}>{t('acceptInvitation')}</button></aside>}
+        {inviteToken && <aside className="invite-banner"><div><strong>{t('pendingInvitationTitle')}</strong><p>{t('pendingInvitationBody')}</p><p><strong>{t('signedInAccount')}</strong> {session.data.user.email}</p>
+          {inviteWrongAccount ? <p role="alert">{t('inviteWrongAccount')}</p> : null}
+          {inviteWrongAccount && <button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('switchAccount')}</button>}
+          {!inviteWrongAccount && <label className="invite-confirm"><input type="checkbox" checked={inviteConfirmed} onChange={(event) => setInviteConfirmed(event.target.checked)} />{t('confirmInviteAccount')}</label>}
+        </div><button className="button button-dark" type="button" onClick={() => void acceptInvite()} disabled={busy || !inviteConfirmed || inviteWrongAccount}>{t('acceptInvitation')}</button></aside>}
         {error && <p className="form-error" role="alert">{t(error)}</p>}{notice && <p className="form-success" role="status">{t(notice)}</p>}
         <section className="planning-section profile-editor"><h2>{t('profileSettings')}</h2><form className="invite-form" onSubmit={(event) => void saveProfile(event)}><label>{t('profileName')}<input name="displayName" required maxLength={120} defaultValue={profile?.display_name || session.data.user.name} /></label><button className="button button-dark" type="submit" disabled={busy}>{t('saveSettings')}</button></form></section>
         {weddings.length > 0 && <div className="project-switcher"><label htmlFor="project-select">{t('selectProject')}</label><select id="project-select" value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setInviteUrl(''); }}>{weddings.map((wedding) => <option value={wedding.id} key={wedding.id}>{wedding.name}</option>)}</select></div>}

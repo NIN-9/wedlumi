@@ -106,6 +106,72 @@ test('invitation fragment is removed from the address bar and browser storage', 
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage].map((storage) => Object.entries(storage))))).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
 });
 
+async function mockInviteAccount(page: import('@playwright/test').Page, email: string) {
+  await page.route('**/api/auth/get-session**', (route) => route.fulfill({ json: {
+    user: { id: `user-${email}`, name: 'Syntetiskt konto', email, emailVerified: true },
+    session: { id: `session-${email}`, userId: `user-${email}`, expiresAt: '2099-01-01T00:00:00.000Z' },
+  } }));
+  await page.route('**/api/profile', (route) => route.fulfill({ json: { profile: { id: 'synthetic-profile', display_name: 'Syntetiskt konto', language_preference: 'sv' } } }));
+  await page.route('**/api/weddings', (route) => route.fulfill({ json: { weddings: [] } }));
+}
+
+test('invite acceptance shows the signed-in identity and requires confirmation', async ({ page }) => {
+  const token = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+  await mockInviteAccount(page, 'account-b@example.test');
+  let acceptRequests = 0;
+  await page.route('**/api/invitations/accept', async (route) => {
+    acceptRequests += 1;
+    await route.fulfill({ json: { result: 'accepted' } });
+  });
+  await page.goto(`/planera/#invite=${token}`);
+  await expect(page.locator('.account-email')).toHaveText('account-b@example.test');
+  const accept = page.getByRole('button', { name: 'Acceptera inbjudan' });
+  await expect(accept).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Jag bekräftar/ }).check();
+  await expect(accept).toBeEnabled();
+  await accept.click();
+  await expect(page.getByRole('status')).toContainText('Du har gått med i projektet.');
+  expect(acceptRequests).toBe(1);
+});
+
+test('wrong account can switch and must reopen the invitation link', async ({ page }) => {
+  await mockInviteAccount(page, 'account-a@example.test');
+  await page.route('**/api/invitations/accept', (route) => route.fulfill({ status: 403, json: { error: 'email_mismatch' } }));
+  await page.route('**/api/auth/sign-out**', (route) => route.fulfill({ json: { success: true } }));
+  const token = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+  await page.goto(`/planera/#invite=${token}`);
+  await page.getByRole('checkbox', { name: /Jag bekräftar/ }).check();
+  await page.getByRole('button', { name: 'Acceptera inbjudan' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('Det här verifierade kontot matchar inte inbjudan.');
+  await expect(page.locator('.account-email')).toHaveText('account-a@example.test');
+  await expect(page.getByText('account-b@example.test')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Byt konto' }).click();
+  await expect(page.getByText(/Öppna den ursprungliga inbjudningslänken igen/)).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage].map((storage) => Object.entries(storage))))).not.toContain(token);
+});
+
+test('signed-out invitation shows no recipient or project information', async ({ page }) => {
+  await page.goto('/planera/#invite=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
+  await expect(page.getByRole('heading', { name: 'Planera tillsammans' })).toBeVisible();
+  await expect(page.getByText(/Logga in med det verifierade konto/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Logga in' })).toHaveAttribute('href', '/konto');
+  await expect(page.getByText(/account-[abc]@example\.test/)).toHaveCount(0);
+  await expect(page.getByText(/Test Wedding/)).toHaveCount(0);
+});
+
+test('reopening a fresh invitation link restores the invitation prompt for the current account', async ({ page }) => {
+  await mockInviteAccount(page, 'account-b@example.test');
+  const token = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+  await page.goto(`/planera/#invite=${token}`);
+  await expect(page.getByText('Du har en projektinbjudan', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Planeringsportalen' })).toBeVisible();
+  await expect(page.getByText('Du har en projektinbjudan', { exact: true })).toHaveCount(0);
+  await page.goto(`/planera/#invite=${token}`);
+  await expect(page.getByText('Du har en projektinbjudan', { exact: true })).toBeVisible();
+  await expect(page.locator('.account-email')).toHaveText('account-b@example.test');
+});
+
 test('invite link copy is separate from the required email form', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {

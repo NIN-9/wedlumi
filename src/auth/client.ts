@@ -13,6 +13,7 @@ export function captureInviteFromFragment(): string | null {
   const token = fragment.get('invite');
   if (token) {
     pendingInviteToken = token;
+    clearInviteReopenReminder();
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
   }
   return pendingInviteToken;
@@ -20,4 +21,21 @@ export function captureInviteFromFragment(): string | null {
 
 export function clearPendingInvite(): void {
   pendingInviteToken = null;
+}
+
+const inviteReopenReminderKey = 'wedlumi-invite-reopen-required';
+
+export function setInviteReopenReminder(): void {
+  if (typeof window !== 'undefined') window.sessionStorage.setItem(inviteReopenReminderKey, '1');
+}
+
+export function consumeInviteReopenReminder(): boolean {
+  if (typeof window === 'undefined') return false;
+  const required = window.sessionStorage.getItem(inviteReopenReminderKey) === '1';
+  window.sessionStorage.removeItem(inviteReopenReminderKey);
+  return required;
+}
+
+function clearInviteReopenReminder(): void {
+  if (typeof window !== 'undefined') window.sessionStorage.removeItem(inviteReopenReminderKey);
 }
