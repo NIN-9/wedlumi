@@ -26,7 +26,10 @@ const migrator = neon(process.env.WEDLUMI_TEST_MIGRATOR_DATABASE_URL);
 const accountA = process.env.WEDLUMI_TEST_ACCOUNT_A_ID;
 const accountB = process.env.WEDLUMI_TEST_ACCOUNT_B_ID;
 const accountBEmail = process.env.WEDLUMI_TEST_ACCOUNT_B_EMAIL.trim().toLowerCase();
-const projectName = `Disposable concurrency test ${randomUUID()}`;
+const testRunId = randomUUID();
+const projectName = `Disposable concurrency test ${testRunId}`;
+const recipient = `collision-${testRunId}@example.test`;
+const invitationHashes = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
 
 async function asUser(userId, query) {
   const [, result] = await app.transaction([
@@ -44,6 +47,7 @@ const accountBHadProfile = (await asUser(accountB, app`
 `))[0].present;
 
 let weddingId;
+let testFailure;
 try {
   const [created] = await asUser(accountA, app`
     select wedlumi.create_wedding(
@@ -64,9 +68,7 @@ try {
   `);
   if (accepted.result !== 'accepted') throw new Error('test_account_b_did_not_join');
 
-  const recipient = `collision-${randomUUID()}@example.test`;
-  const tokenHashes = [randomBytes(32).toString('hex'), randomBytes(32).toString('hex')];
-  const inviteRaces = await Promise.allSettled(tokenHashes.map((hash) => asUser(accountA, app`
+  const inviteRaces = await Promise.allSettled(invitationHashes.map((hash) => asUser(accountA, app`
     select wedlumi.create_wedding_invite(
       ${weddingId}::uuid, ${recipient}, decode(${hash}, 'hex')
     )
@@ -84,16 +86,67 @@ try {
     throw new Error('concurrent_last_owner_protection_failed');
   }
 
-  console.log('Database concurrency integration passed: one active invite and one remaining owner.');
+} catch (error) {
+  testFailure = error;
 } finally {
-  if (weddingId) {
-    const cleanup = [
-      migrator`delete from wedlumi.wedding_member_invites where wedding_id = ${weddingId}::uuid`,
-      migrator`delete from wedlumi.wedding_members where wedding_id = ${weddingId}::uuid`,
-      migrator`delete from wedlumi.weddings where id = ${weddingId}::uuid`,
-    ];
-    if (!accountAHadProfile) cleanup.push(migrator`delete from wedlumi.profiles where auth_user_id = ${accountA}::uuid`);
-    if (!accountBHadProfile) cleanup.push(migrator`delete from wedlumi.profiles where auth_user_id = ${accountB}::uuid`);
+  const cleanup = [
+    migrator`delete from wedlumi.wedding_member_invites
+      where wedding_id in (select id from wedlumi.weddings
+        where name = ${projectName}
+          and partner_names = array['Synthetic owner A', 'Synthetic owner B']::text[]
+          and wedding_date = '2027-06-12'::date
+          and timezone = 'Europe/Stockholm' and currency = 'SEK' and language = 'sv')
+         or recipient_email = ${recipient}
+         or token_hash in (decode(${invitationHashes[0]}, 'hex'), decode(${invitationHashes[1]}, 'hex'))`,
+    migrator`delete from wedlumi.wedding_members
+      where wedding_id in (select id from wedlumi.weddings
+        where name = ${projectName}
+          and partner_names = array['Synthetic owner A', 'Synthetic owner B']::text[]
+          and wedding_date = '2027-06-12'::date
+          and timezone = 'Europe/Stockholm' and currency = 'SEK' and language = 'sv')`,
+    migrator`delete from wedlumi.weddings
+      where name = ${projectName}
+             and partner_names = array['Synthetic owner A', 'Synthetic owner B']::text[]
+             and wedding_date = '2027-06-12'::date
+             and timezone = 'Europe/Stockholm' and currency = 'SEK' and language = 'sv'`,
+  ];
+  if (!accountAHadProfile) cleanup.push(migrator`delete from wedlumi.profiles where auth_user_id = ${accountA}::uuid`);
+  if (!accountBHadProfile) cleanup.push(migrator`delete from wedlumi.profiles where auth_user_id = ${accountB}::uuid`);
+  try {
     await migrator.transaction(cleanup);
+  } catch (error) {
+    testFailure ??= error;
+  }
+
+  // Verify cleanup through a new query client/transaction, independently of the cleanup transaction.
+  try {
+    const verifier = neon(process.env.WEDLUMI_TEST_MIGRATOR_DATABASE_URL);
+    const remaining = await verifier`
+      select
+        (select count(*) from wedlumi.weddings
+         where name = ${projectName}
+           and partner_names = array['Synthetic owner A', 'Synthetic owner B']::text[]
+           and wedding_date = '2027-06-12'::date
+           and timezone = 'Europe/Stockholm' and currency = 'SEK' and language = 'sv')
+        + (select count(*) from wedlumi.wedding_members
+           where wedding_id in (select id from wedlumi.weddings where name = ${projectName}))
+        + (select count(*) from wedlumi.wedding_member_invites
+           where recipient_email = ${recipient}
+              or wedding_id in (select id from wedlumi.weddings where name = ${projectName})
+              or token_hash in (decode(${invitationHashes[0]}, 'hex'), decode(${invitationHashes[1]}, 'hex')))
+        + case when ${accountAHadProfile} then 0 else
+            (select count(*) from wedlumi.profiles where auth_user_id = ${accountA}::uuid) end
+        + case when ${accountBHadProfile} then 0 else
+            (select count(*) from wedlumi.profiles where auth_user_id = ${accountB}::uuid) end
+        as fixture_count
+    `;
+    if (Number(remaining[0].fixture_count) !== 0) {
+      testFailure ??= new Error('Concurrency fixture cleanup was not independently verified as empty.');
+    }
+  } catch (error) {
+    testFailure ??= new Error(`Independent concurrency fixture cleanup check failed: ${error.message}`);
   }
 }
+
+if (testFailure) throw testFailure;
+console.log('Database concurrency integration passed: one active invite, one remaining owner, and independent cleanup verification found zero fixtures.');
