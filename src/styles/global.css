@@ -234,3 +234,64 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--espresso); outl
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+/* Stage #01 account and shared-project flows */
+.account-page, .planning-app { min-height: 100vh; background: var(--ivory, #FAF7F0); color: var(--espresso, #513D35); }
+.account-header, .planning-header { min-height: 76px; padding: 18px clamp(20px, 5vw, 72px); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5dbce; }
+.account-header a, .planning-brand { color: inherit; text-decoration: none; font-family: var(--font-heading, 'Cormorant Garamond', serif); font-size: 1.7rem; }
+.account-header span { font-size: .9rem; }
+.account-panel { width: min(100% - 32px, 480px); margin: clamp(42px, 9vh, 100px) auto; padding: clamp(24px, 5vw, 48px); background: #fffdf9; border: 1px solid #e5dbce; }
+.account-panel h1, .planning-heading h1 { margin: 8px 0 24px; font-family: var(--font-heading, 'Cormorant Garamond', serif); font-size: clamp(2.2rem, 5vw, 3.3rem); font-weight: 500; }
+.account-panel form, .wedding-form, .invite-form { display: grid; gap: 16px; }
+.account-panel label, .wedding-form label, .invite-form label, .project-switcher label { display: grid; gap: 7px; font-size: .94rem; }
+.account-panel input, .wedding-form input, .wedding-form select, .invite-form input, .project-switcher select { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #aa9b90; border-radius: 0; background: #fff; color: inherit; font: inherit; }
+.account-panel input:focus-visible, .wedding-form input:focus-visible, .wedding-form select:focus-visible, .invite-form input:focus-visible, .project-switcher select:focus-visible, .text-button:focus-visible { outline: 3px solid #b49a70; outline-offset: 2px; }
+.account-panel .button, .wedding-form .button, .invite-form .button { min-height: 46px; justify-content: center; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 20px; }
+.text-button { padding: 6px 0; border: 0; background: none; color: #513d35; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+.text-button:disabled, .button:disabled { opacity: .58; cursor: not-allowed; }
+.form-error, .form-success { padding: 12px 14px; border-left: 3px solid #9a403b; background: #f7e9e5; }
+.form-success { border-color: #66745b; background: #edf0e8; }
+.portal-loading { width: min(100% - 32px, 680px); margin: 14vh auto; }
+.portal-loading h1 { font-family: var(--font-heading, 'Cormorant Garamond', serif); font-size: 2.8rem; font-weight: 500; }
+.portal-loading .button { display: inline-flex; margin-top: 10px; }
+.planning-user { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.planning-user > span { display: grid; gap: 2px; }
+.account-email { color: #695b50; font-size: .82rem; overflow-wrap: anywhere; }
+.planning-content { width: min(100% - 36px, 1120px); margin: 46px auto 80px; }
+.planning-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+.planning-heading h1 { margin-bottom: 0; }
+.project-switcher { display: flex; align-items: center; gap: 16px; width: min(100%, 620px); margin: 0 0 24px; }
+.project-switcher label { flex: 0 0 auto; }
+.planning-section { padding: clamp(20px, 3vw, 32px); margin: 20px 0; border: 1px solid #e5dbce; background: #fffdf9; }
+.planning-section h2 { margin: 0 0 8px; font-family: var(--font-heading, 'Cormorant Garamond', serif); font-size: 1.85rem; font-weight: 500; }
+.planning-section > p { margin: 0 0 22px; max-width: 62ch; }
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.planning-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(250px, .75fr); gap: 20px; align-items: start; }
+.planning-columns .planning-section { margin: 0; }
+.member-list, .invite-list { list-style: none; padding: 0; margin: 12px 0 22px; }
+.member-list li, .invite-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5dbce; }
+.member-list li > span:last-child { color: #695b50; font-size: .9rem; }
+.invite-list small { display: block; margin-top: 3px; color: #695b50; }
+.invite-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 14px; margin: 18px 0 20px; }
+.invite-link label { display: grid; min-width: 0; gap: 7px; font-size: .94rem; }
+.invite-link input { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #aa9b90; background: #fff; color: inherit; font: inherit; }
+.invite-link input:focus-visible { outline: 3px solid #b49a70; outline-offset: 2px; }
+.invite-link .button { min-height: 46px; }
+.invite-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.invite-banner { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 18px 20px; margin: 0 0 24px; border: 1px solid #b49a70; background: #f3eddf; }
+.invite-banner p { margin: 4px 0 0; }
+.invite-confirm { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; max-width: 62ch; font-size: .92rem; }
+.invite-confirm input { flex: 0 0 auto; width: 18px; height: 18px; margin: 2px 0 0; accent-color: #513d35; }
+.invite-banner .button { flex: 0 0 auto; }
+.danger-button { color: #8d3934; }
+@media (max-width: 680px) {
+  .account-header, .planning-header { min-height: 64px; padding-inline: 18px; }
+  .planning-content { width: min(100% - 28px, 1120px); margin-top: 28px; }
+  .form-row, .planning-columns { grid-template-columns: minmax(0, 1fr); }
+  .project-switcher { display: grid; gap: 8px; }
+  .invite-form { grid-template-columns: minmax(0, 1fr); }
+  .invite-link { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .invite-link .button { width: 100%; }
+  .invite-banner { align-items: flex-start; flex-direction: column; }
+  .planning-user { gap: 8px; justify-content: flex-end; text-align: right; }
+}

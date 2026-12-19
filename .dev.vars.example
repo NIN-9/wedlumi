@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local Wrangler use; keep the copied file untracked.
+DATABASE_URL=postgresql://<wedlumi_app>:<password>@<pooled-endpoint>/<database>?sslmode=require
+NEON_AUTH_BASE_URL=https://<neon-auth-host>/<database>/auth
+NEON_AUTH_COOKIE_SECRET=<at-least-32-random-characters>
+APP_ENV=local
+APP_ORIGIN=http://localhost:8787

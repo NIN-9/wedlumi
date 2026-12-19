@@ -1,34 +1,34 @@
 # Wedlumi architecture
 
-## Stage #00 application
+## Application and service boundary
 
-The client is a static React single-page application built with Vite and strict TypeScript. `src/app` owns routes and page composition; `src/i18n` owns Swedish and English content and language preference; `src/styles` defines semantic design tokens and responsive presentation; `public/brand` contains the approved static identity assets. The small feature set does not need a state-management or data-fetching layer.
+The client is a React single-page application built with Vite and strict TypeScript. `src/app` owns routes and page composition; `src/i18n` owns Swedish and English copy; `src/styles` owns responsive styling. `src/worker.ts` is the Cloudflare Worker entry point and serves the static SPA plus same-origin `/api/*` routes. Requests pass through the Worker so static responses receive the content-security and browser-security headers; assets use SPA fallback.
 
-BrowserRouter provides `/` for the public home page, `/planera` for a labelled design preview and a not-found route for all other paths. Cloudflare Workers static assets use SPA fallback so direct links resolve to the client router. The selected language is stored as the `wedlumi-language` preference in localStorage. Failure to access localStorage does not prevent language switching for the current page.
+Neon PostgreSQL is the relational store. Neon Auth (Better Auth) provides email/password auth, email verification, sessions and OTP password reset. The Worker uses Neon Auth's server toolkit and same-origin auth proxy. The auth package is pinned at `@neon/auth@0.8.2`; its Worker adapter is documented as beta, so upgrades require compatibility and session regression review.
 
-Vitest covers focused application behavior. Playwright covers browser navigation, persistence, keyboard access and selected viewport widths. GitHub Actions runs checks on pull requests and pushes to `main`.
+The browser never receives a database URL or credential. The Worker verifies the Auth session with Neon Auth for each protected API request, requires a verified email, and sends that verified UUID to the database only as a transaction-local `app.user_id` setting. Each data query and `set_config(..., true)` run in the same Neon HTTP transaction; the app uses the pooled endpoint and does not rely on session-level settings. RLS is enabled and forced on all stage #01 application tables. `wedlumi_app` has only required table privileges, `NOBYPASSRLS`, and no migration or policy-role membership. Narrow `SECURITY DEFINER` routines are owned by the non-login `wedlumi_policy` role.
 
-## Approved future service boundary — 2026-12-14
+## Stage #01 schema
 
-The product owner selected Neon PostgreSQL for Wedlumi because the available Supabase free projects are exhausted. This decision applies to Wedlumi only. Cloudflare Workers will host protected server APIs; PostgreSQL remains the relational data store. Neon Auth, based on Better Auth, is the intended authentication option, subject to technical validation against current official Neon and Cloudflare Workers documentation in stage #01. Neon is not a drop-in replacement for the Supabase SDK, Supabase Auth, or Supabase-specific RLS helpers such as `auth.uid()`; do not assume API, policy, or session-context compatibility.
+Migration `migrations/0001_shared_wedding_projects.sql` creates:
 
-Before private data is introduced, validate registration and email verification, sign-in/sign-out, password reset, session behavior, server-side identity verification, and secure binding of the verified user identity to PostgreSQL RLS context. Use least-privilege database roles and safely scope identity/context for every transaction when connections are pooled. Never expose a database URL, password, token, or other secret in browser code or `VITE_*` variables. Normal user requests must not use a privileged role that bypasses RLS. Keep test and production environments/data separate, choose an EU region where available, use versioned migrations, and minimize personal data for GDPR obligations. Add file storage only when a specific need is approved; it is not part of this decision.
+- `profiles`, linked to `neon_auth."user"` with `ON DELETE RESTRICT`;
+- `weddings`, with partner names, date, timezone, currency and language;
+- `wedding_members`, allowing multiple project owners;
+- `wedding_member_invites`, storing only a unique SHA-256 token hash and a normalized recipient email.
 
-The conceptual relational model below remains unchanged. Stage #00 has no Neon integration, project, dependency, database, migrations, auth configuration, or business tables. Re-check current Neon Auth, pooling, RLS, and Workers compatibility documentation before stage #01 implementation.
+Database routines create profiles and projects, accept/revoke invitations, and prevent the last owner from leaving. RLS applies to direct table access; security-definer routines perform the few controlled writes that membership rules require. Invitation tokens are held in a URL fragment, removed from browser history immediately, and retained only in module memory until acceptance or sign-out. The Worker never logs tokens or user data.
 
-TanStack Query and Zod may be introduced when real data features arrive, after their use is justified by the feature. They are intentionally absent in stage #00. Database migrations must be version controlled. Test and production projects/data must remain separate.
+The migration is versioned and applied to the existing Neon test branch. Test and production credentials and data must be separate. No migration runs automatically at Worker startup. Apply future migrations with the separately managed migration role after review; never give the runtime role DDL privileges.
 
-## Conceptual relational model
+Forward migration `migrations/0002_auth_and_membership_corrections.sql` preserves `0001` as applied history. It replaces profile creation and invitation acceptance to select only `id`, `name`, `email` and `emailVerified` from Neon Auth, adds a membership-scoped member-list function, records expired invitation state, and permits re-invites after expiration. `GET /api/profile` is read-only; `POST` creates once, and `PATCH` updates explicit fields. The reproducible RLS/function fixture is `tests/db/rls.integration.sql` and rolls back all fixture rows.
 
-Planned central tables are `profiles`, `weddings`, `wedding_members`, `wedding_days`, `venues`, `events`, `invitation_groups`, `guests`, `event_guests`, `invitations` and `rsvp_responses`.
+## Deployment configuration
 
-- UUID primary keys and explicit foreign keys identify records. Add indexes for actual project-scoped query and join patterns.
-- A wedding project owns its days, venues, events, invitation groups and guests. Project-scoped compound foreign keys or equivalent constraints must prevent a record from relating entities from different weddings.
-- `wedding_members` supports a user in several projects and multiple owners or administrators per project. Prevent removal or demotion of the last owner in a transaction or database-enforced operation.
-- Invitation groups can include multiple individual guests. Per-event guest eligibility is represented separately from invitation delivery and each guest's RSVP response.
-- Keep invitation delivery/status separate from RSVP status. A guest may respond individually to only allowed events.
-- Days, event times and venues may be unset or provisional. Events may cross midnight; retain an explicit project timezone and model timestamps without assuming the browser timezone.
-- Store project timezone, currency and language explicitly. Future money values use exact decimal precision or integer minor units, never floating point.
-- Use versioned migrations and project-scoped RLS policies. Real two-account and negative cross-project authorization tests are mandatory before private data is introduced.
+`wrangler.jsonc` binds the built `dist` assets and routes `/api/*` through the Worker. Local, preview and production environments require distinct `APP_ENV`, `APP_ORIGIN`, `DATABASE_URL`, `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` configuration. Preview configuration is pinned to the designated test Auth endpoint and pooled database host; production values must be provisioned separately after merge approval. Secrets belong in Cloudflare Worker secret storage, never `.env`, `.dev.vars.example`, the client bundle or Git history.
 
-These are architectural intentions, not created database objects. Stage #00 creates no business tables, migrations, auth configuration or database project.
+`npm run deploy` has a guard that refuses deployment from a branch other than `main`. PR previews use a separate branch preview deployment. Do not deploy production or merge as part of this stage.
+
+## Next stages
+
+The conceptual next schema includes wedding days, venues, events, invitation groups, guests, event eligibility, invitations and individual RSVP responses. Use compound project-scoped constraints and RLS. Separate invitation delivery status from guest RSVP status. Preserve explicit project timezones, use exact money representation, and paginate larger lists. Add only when the corresponding stage is approved.
