@@ -224,6 +224,90 @@ test('invite link copy is separate from the required email form', async ({ page 
   expect(copyBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height);
 });
 
+async function mockProjectPortal(page: import('@playwright/test').Page) {
+  let projects = [{
+    id: 'wedding-a', name: 'Wedding A', partnerNames: ['Alice'], weddingDate: null,
+    timezone: 'Europe/Stockholm', currency: 'SEK', language: 'sv', updatedAt: '2026-01-01T00:00:00.000Z',
+  }];
+  await page.route('**/api/auth/get-session**', (route) => route.fulfill({ json: {
+    user: { id: 'synthetic-user-a', name: 'Account A', email: 'account-a@example.test', emailVerified: true },
+    session: { id: 'synthetic-session-a', userId: 'synthetic-user-a', expiresAt: '2099-01-01T00:00:00.000Z' },
+  } }));
+  await page.route('**/api/profile', (route) => route.fulfill({ json: { profile: { id: 'profile-a', display_name: 'Account A', language_preference: 'sv' } } }));
+  await page.route('**/api/weddings', async (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON() as { name: string; partnerNames: string[]; language: string };
+      const id = 'wedding-b';
+      projects = [...projects, { id, name: body.name, partnerNames: body.partnerNames, weddingDate: null, timezone: 'Europe/Stockholm', currency: 'SEK', language: body.language, updatedAt: '2026-01-02T00:00:00.000Z' }];
+      await route.fulfill({ status: 201, json: { id } });
+    } else await route.fulfill({ json: { weddings: projects } });
+  });
+  await page.route('**/api/weddings/*/members', async (route) => {
+    const projectId = new URL(route.request().url()).pathname.split('/')[3];
+    await route.fulfill({ json: { members: [{
+      id: `owner-${projectId}`, displayName: projectId === 'wedding-a' ? 'Owner A' : 'Owner B', isCurrentUser: true, role: 'owner', joinedAt: '2026-01-01T00:00:00.000Z',
+    }] } });
+  });
+  await page.route('**/api/weddings/*/invitations', async (route) => {
+    const projectId = new URL(route.request().url()).pathname.split('/')[3];
+    await route.fulfill({ json: { invitations: [{
+      id: `invite-${projectId}`, email: projectId === 'wedding-a' ? 'invite-a@example.test' : 'invite-b@example.test', expiresAt: '2099-01-01T00:00:00.000Z',
+    }] } });
+  });
+}
+
+test('existing project can be cancelled or a second project created and selected without cross-project details', async ({ page }) => {
+  await mockProjectPortal(page);
+  await page.goto('/planera');
+  await expect(page.getByRole('combobox', { name: 'Välj projekt' })).toHaveValue('wedding-a');
+  await expect(page.getByRole('button', { name: 'Skapa nytt bröllopsprojekt' })).toBeVisible();
+  await expect(page.getByText('Owner A')).toBeVisible();
+  await expect(page.getByText('invite-a@example.test')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Skapa nytt bröllopsprojekt' }).click();
+  await expect(page.getByRole('heading', { name: 'Skapa ett bröllopsprojekt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Avbryt' }).click();
+  await expect(page.getByRole('heading', { name: 'Gemensamma inställningar' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Välj projekt' })).toHaveValue('wedding-a');
+
+  await page.getByRole('button', { name: 'Skapa nytt bröllopsprojekt' }).click();
+  await page.getByLabel('Projektnamn').fill('Wedding B');
+  await page.getByLabel('Projektspråk').selectOption('en');
+  await page.getByRole('button', { name: 'Skapa projekt' }).click();
+  await expect(page.getByRole('status')).toContainText('Bröllopsprojektet har skapats.');
+  await expect(page.getByRole('combobox', { name: 'Välj projekt' })).toHaveValue('wedding-b');
+  await expect(page.getByLabel('Projektnamn')).toHaveValue('Wedding B');
+  await expect(page.getByText('Owner B')).toBeVisible();
+  await expect(page.getByText('invite-b@example.test')).toBeVisible();
+  await expect(page.getByText('invite-a@example.test')).toHaveCount(0);
+
+  await page.getByRole('combobox', { name: 'Välj projekt' }).selectOption('wedding-a');
+  await expect(page.getByLabel('Projektnamn')).toHaveValue('Wedding A');
+  await expect(page.getByText('Owner A')).toBeVisible();
+  await expect(page.getByText('invite-a@example.test')).toBeVisible();
+  await expect(page.getByText('invite-b@example.test')).toHaveCount(0);
+});
+
+for (const width of [320, 390, 768, 1440]) {
+  for (const language of ['sv', 'en'] as const) {
+    test(`project creation controls fit ${width}px in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((lng) => localStorage.setItem('wedlumi-language', lng), language);
+      await mockProjectPortal(page);
+      await page.goto('/planera');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      const createName = language === 'sv' ? 'Skapa nytt bröllopsprojekt' : 'Create new wedding project';
+      await expect(page.getByRole('button', { name: createName })).toBeVisible();
+      await page.getByRole('button', { name: createName }).click();
+      const cancelName = language === 'sv' ? 'Avbryt' : 'Cancel';
+      await expect(page.getByRole('button', { name: cancelName })).toBeVisible();
+      const dimensions = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+      expect(dimensions.document, `project creation overflows at ${width}px (${language})`).toBeLessThanOrEqual(dimensions.viewport);
+      expect(dimensions.body, `project creation body overflows at ${width}px (${language})`).toBeLessThanOrEqual(dimensions.viewport);
+    });
+  }
+}
+
 test('keyboard navigation exposes a visible focus indicator', async ({ page }) => {
   await page.goto('/');
   await page.keyboard.press('Tab');

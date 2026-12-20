@@ -118,6 +118,7 @@ export function PlanningPortal() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [weddings, setWeddings] = useState<Wedding[]>([]);
   const [selectedId, setSelectedId] = useState('');
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState('');
@@ -212,13 +213,23 @@ export function PlanningPortal() {
     event.preventDefault(); setBusy(true); setError('');
     const form = new FormData(event.currentTarget);
     try {
-      await api('/api/weddings', 'POST', {
+      const created = await api<{ id: string }>('/api/weddings', 'POST', {
         name: form.get('name'), partnerNames: [form.get('partnerOne'), form.get('partnerTwo')].filter(Boolean),
         weddingDate: form.get('weddingDate') || null, timezone: form.get('timezone'), currency: form.get('currency'), language: form.get('language'),
       });
-      await reload(); setNotice('projectCreated');
+      await reload(); setSelectedId(created.id); setShowCreateForm(false); setMembers([]); setInvites([]); setInviteUrl(''); setNotice('projectCreated');
     } catch (caught) { setError(errorKey(caught)); }
     finally { setBusy(false); }
+  }
+
+  function selectWedding(id: string) {
+    setSelectedId(id);
+    setShowCreateForm(false);
+    setMembers([]);
+    setInvites([]);
+    setInviteUrl('');
+    setError('');
+    setNotice('');
   }
 
   async function saveWedding(event: FormEvent<HTMLFormElement>) {
@@ -317,10 +328,14 @@ export function PlanningPortal() {
         </div><button className="button button-dark" type="button" onClick={() => void acceptInvite()} disabled={busy || !inviteConfirmed || inviteWrongAccount}>{t('acceptInvitation')}</button></aside>}
         {error && <p className="form-error" role="alert">{t(error)}</p>}{notice && <p className="form-success" role="status">{t(notice)}</p>}
         <section className="planning-section profile-editor"><h2>{t('profileSettings')}</h2><form className="invite-form" onSubmit={(event) => void saveProfile(event)}><label>{t('profileName')}<input name="displayName" required maxLength={120} defaultValue={profile?.display_name || session.data.user.name} /></label><button className="button button-dark" type="submit" disabled={busy}>{t('saveSettings')}</button></form></section>
-        {weddings.length > 0 && <div className="project-switcher"><label htmlFor="project-select">{t('selectProject')}</label><select id="project-select" value={selectedId} onChange={(event) => { setSelectedId(event.target.value); setInviteUrl(''); }}>{weddings.map((wedding) => <option value={wedding.id} key={wedding.id}>{wedding.name}</option>)}</select></div>}
-        {!selected ? (
-          <section className="planning-section"><h2>{t('createProjectTitle')}</h2><p>{t('createProjectBody')}</p>
+        {weddings.length > 0 && <div className="project-controls">
+          <div className="project-switcher"><label htmlFor="project-select">{t('selectProject')}</label><select id="project-select" value={selectedId} onChange={(event) => selectWedding(event.target.value)}>{weddings.map((wedding) => <option value={wedding.id} key={wedding.id}>{wedding.name}</option>)}</select></div>
+          <button className="button button-dark project-create-toggle" type="button" onClick={() => { setShowCreateForm(true); setError(''); setNotice(''); }} disabled={busy}>{t('createNewProject')}</button>
+        </div>}
+        {showCreateForm || !selected ? (
+          <section className="planning-section" aria-labelledby="create-project-title"><h2 id="create-project-title">{t('createProjectTitle')}</h2><p>{t('createProjectBody')}</p>
             <WeddingForm submit={createWedding} busy={busy} t={t} />
+            {weddings.length > 0 && <button className="text-button project-create-cancel" type="button" onClick={() => { setShowCreateForm(false); setError(''); }} disabled={busy}>{t('cancelProjectCreation')}</button>}
           </section>
         ) : <>
           <section className="planning-section"><h2>{t('sharedSettings')}</h2><p>{t('sharedSettingsBody')}</p><WeddingForm key={selected.id} wedding={selected} submit={saveWedding} busy={busy} t={t} /></section>
