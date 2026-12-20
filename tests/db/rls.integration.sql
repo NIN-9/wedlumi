@@ -1,6 +1,7 @@
 -- Reproducible Neon/PostgreSQL integration check for the stage #01 policy role.
--- Run only through `node scripts/test-db-rls.mjs` on the pinned isolated test endpoint.
--- psql runs this file as wedlumi_migrator in one session; the final ROLLBACK discards all fixtures.
+-- Run only on an isolated Neon child branch. psql can run this as wedlumi_migrator
+-- in one session; the final ROLLBACK discards fixtures for psql. Cloud connector
+-- runs must use explicit cleanup and an independent follow-up fixture query.
 BEGIN;
 
 INSERT INTO neon_auth."user" (id, name, email, "emailVerified") VALUES
@@ -41,7 +42,7 @@ SELECT wedlumi.create_wedding_invite(
 RESET ROLE;
 DO $$
 DECLARE invite_status text;
-DECLARE active_invites integer;
+        active_invites integer;
 BEGIN
   SELECT status INTO invite_status FROM wedlumi.wedding_member_invites
   WHERE token_hash = decode(repeat('b', 64), 'hex');
@@ -85,7 +86,7 @@ SELECT wedlumi.accept_wedding_invite(decode(repeat('a', 64), 'hex'));
 SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000001', true);
 DO $$
 DECLARE profile_name text;
-DECLARE member_count integer;
+        member_count integer;
 BEGIN
   SELECT display_name INTO profile_name FROM wedlumi.profiles;
   IF profile_name <> 'Alice Preferred' THEN RAISE EXCEPTION 'preferred name was overwritten: %', profile_name; END IF;
@@ -100,10 +101,10 @@ SELECT wedlumi.create_profile('Casey Outsider', 'sv');
 
 DO $$
 DECLARE visible_profiles integer;
-DECLARE visible_weddings integer;
-DECLARE visible_members integer;
-DECLARE active_c_invites integer;
-DECLARE expired_result text;
+        visible_weddings integer;
+        visible_members integer;
+        active_c_invites integer;
+        expired_result text;
 BEGIN
   SELECT wedlumi.accept_wedding_invite(decode(repeat('b', 64), 'hex')) INTO expired_result;
   IF expired_result <> 'invitation_expired' THEN RAISE EXCEPTION 'expired invitation returned %', expired_result; END IF;
