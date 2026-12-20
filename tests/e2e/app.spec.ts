@@ -113,20 +113,34 @@ async function mockInviteAccount(page: import('@playwright/test').Page, email: s
   } }));
   await page.route('**/api/profile', (route) => route.fulfill({ json: { profile: { id: 'synthetic-profile', display_name: 'Syntetiskt konto', language_preference: 'sv' } } }));
   await page.route('**/api/weddings', (route) => route.fulfill({ json: { weddings: [] } }));
+  await page.route('**/api/invitations/check', (route) => route.fulfill({ json: { eligible: true, reason: null } }));
 }
 
 test('invite acceptance shows the signed-in identity and requires confirmation', async ({ page }) => {
   const token = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
   await mockInviteAccount(page, 'account-b@example.test');
+  let checkRequests = 0;
+  let acceptanceRequests = 0;
+  await page.route('**/api/invitations/check', async (route) => {
+    checkRequests += 1;
+    expect(route.request().postDataJSON()).toEqual({ token });
+    const response = { eligible: true, reason: null };
+    expect(Object.keys(response)).toEqual(['eligible', 'reason']);
+    await route.fulfill({ json: response });
+  });
   let acceptRequests = 0;
   await page.route('**/api/invitations/accept', async (route) => {
     acceptRequests += 1;
+    acceptanceRequests += 1;
     await route.fulfill({ json: { result: 'accepted' } });
   });
   await page.goto(`/planera/#invite=${token}`);
   await expect(page.locator('.account-email')).toHaveText('account-b@example.test');
+  await expect(page.getByRole('checkbox', { name: /Jag bekräftar/ })).toBeVisible();
   const accept = page.getByRole('button', { name: 'Acceptera inbjudan' });
   await expect(accept).toBeDisabled();
+  expect(checkRequests).toBe(1);
+  expect(acceptanceRequests).toBe(0);
   await page.getByRole('checkbox', { name: /Jag bekräftar/ }).check();
   await expect(accept).toBeEnabled();
   await accept.click();
@@ -136,18 +150,53 @@ test('invite acceptance shows the signed-in identity and requires confirmation',
 
 test('wrong account can switch and must reopen the invitation link', async ({ page }) => {
   await mockInviteAccount(page, 'account-a@example.test');
-  await page.route('**/api/invitations/accept', (route) => route.fulfill({ status: 403, json: { error: 'email_mismatch' } }));
+  let acceptRequests = 0;
+  await page.route('**/api/invitations/check', (route) => route.fulfill({ json: { eligible: false, reason: 'email_mismatch' } }));
+  await page.route('**/api/invitations/accept', (route) => { acceptRequests += 1; return route.fulfill({ status: 403, json: { error: 'email_mismatch' } }); });
   await page.route('**/api/auth/sign-out**', (route) => route.fulfill({ json: { success: true } }));
   const token = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
   await page.goto(`/planera/#invite=${token}`);
-  await page.getByRole('checkbox', { name: /Jag bekräftar/ }).check();
-  await page.getByRole('button', { name: 'Acceptera inbjudan' }).click();
+  const accept = page.getByRole('button', { name: 'Acceptera inbjudan' });
+  await expect(accept).toBeDisabled();
   await expect(page.getByRole('alert').first()).toContainText('Det här verifierade kontot matchar inte inbjudan.');
   await expect(page.locator('.account-email')).toHaveText('account-a@example.test');
   await expect(page.getByText('account-b@example.test')).toHaveCount(0);
+  await expect(page.getByText(/Test Wedding/)).toHaveCount(0);
+  expect(acceptRequests).toBe(0);
   await page.getByRole('button', { name: 'Byt konto' }).click();
   await expect(page.getByText(/Öppna den ursprungliga inbjudningslänken igen/)).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage].map((storage) => Object.entries(storage))))).not.toContain(token);
+});
+
+test('English wrong-account preflight disables acceptance on a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => localStorage.setItem('wedlumi-language', 'en'));
+  await mockInviteAccount(page, 'account-c@example.test');
+  await page.route('**/api/invitations/check', (route) => route.fulfill({ json: { eligible: false, reason: 'email_mismatch' } }));
+  await page.goto('/planera/#invite=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('alert')).toContainText('This verified account does not match the invitation.');
+  await expect(page.getByRole('button', { name: 'Switch account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeDisabled();
+  const dimensions = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
+  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+});
+
+test('invite preflight failure keeps acceptance disabled and can be retried', async ({ page }) => {
+  await mockInviteAccount(page, 'account-b@example.test');
+  let checks = 0;
+  await page.route('**/api/invitations/check', async (route) => {
+    checks += 1;
+    if (checks === 1) await route.fulfill({ status: 500, json: { error: 'request_failed' } });
+    else await route.fulfill({ json: { eligible: true, reason: null } });
+  });
+  await page.goto('/planera/#invite=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
+  await expect(page.getByRole('alert')).toContainText('Det gick inte att kontrollera kontot just nu.');
+  await expect(page.getByRole('button', { name: 'Acceptera inbjudan' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Försök igen' }).click();
+  await expect(page.getByRole('checkbox', { name: /Jag bekräftar/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Acceptera inbjudan' })).toBeDisabled();
+  expect(checks).toBe(2);
 });
 
 test('signed-out invitation shows no recipient or project information', async ({ page }) => {

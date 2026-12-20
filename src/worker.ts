@@ -278,6 +278,20 @@ async function handleAuthenticatedApi(request: Request, env: Env, state: Request
   }
 
   const inviteAcceptMatch = path === '/api/invitations/accept' && method === 'POST';
+  if (path === '/api/invitations/check' && method === 'POST') {
+    const body = await requestJson<{ token?: string }>(request);
+    if (!body?.token || body.token.length > 128 || !/^[A-Za-z0-9_-]{43}$/.test(body.token)) return withAuthCookies(fail(400, 'invalid_invitation'), state);
+    const tokenHash = await hashInvitationToken(body.token);
+    if (!tokenHash) return withAuthCookies(fail(400, 'invalid_invitation'), state);
+    const rows = await userQuery<Array<{ result: string }>>(sql, session.user.id, sql`
+      select wedlumi.check_wedding_invite(decode(${tokenHash}, 'hex')) as result`);
+    const result = rows[0]?.result;
+    return withAuthCookies(json({
+      eligible: result === 'eligible',
+      reason: result === 'email_mismatch' ? 'email_mismatch' : result === 'eligible' ? null : 'unavailable',
+    }), state);
+  }
+
   if (inviteAcceptMatch) {
     const body = await requestJson<{ token?: string }>(request);
     if (!body?.token || body.token.length > 128 || !/^[A-Za-z0-9_-]{43}$/.test(body.token)) return withAuthCookies(fail(400, 'invalid_invitation'), state);

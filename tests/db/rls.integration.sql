@@ -57,6 +57,29 @@ SET LOCAL ROLE wedlumi_app;
 
 SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000002', true);
 SELECT wedlumi.create_profile('Bea Preferred', 'en');
+DO $$
+DECLARE check_result text;
+BEGIN
+  SELECT wedlumi.check_wedding_invite(decode(repeat('a', 64), 'hex')) INTO check_result;
+  IF check_result <> 'eligible' THEN RAISE EXCEPTION 'correct account preflight returned %', check_result; END IF;
+END $$;
+
+SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000003', true);
+DO $$
+DECLARE check_result text;
+BEGIN
+  SELECT wedlumi.check_wedding_invite(decode(repeat('a', 64), 'hex')) INTO check_result;
+  IF check_result <> 'email_mismatch' THEN RAISE EXCEPTION 'wrong account preflight returned %', check_result; END IF;
+END $$;
+
+-- A mismatch preflight must not consume the invitation; the correct identity can still accept it.
+SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000002', true);
+DO $$
+DECLARE check_result text;
+BEGIN
+  SELECT wedlumi.check_wedding_invite(decode(repeat('a', 64), 'hex')) INTO check_result;
+  IF check_result <> 'eligible' THEN RAISE EXCEPTION 'preflight consumed or changed invitation: %', check_result; END IF;
+END $$;
 SELECT wedlumi.accept_wedding_invite(decode(repeat('a', 64), 'hex'));
 
 SELECT set_config('app.user_id', '10000000-0000-4000-8000-000000000001', true);

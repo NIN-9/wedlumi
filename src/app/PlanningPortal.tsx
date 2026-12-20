@@ -125,11 +125,16 @@ export function PlanningPortal() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(() => captureInviteFromFragment());
-  const [inviteConfirmed, setInviteConfirmed] = useState(false);
-  const [inviteWrongAccount, setInviteWrongAccount] = useState(false);
+  const [inviteConfirmedKey, setInviteConfirmedKey] = useState('');
+  const [inviteCheckResult, setInviteCheckResult] = useState<{ key: string; status: 'eligible' | 'email_mismatch' | 'unavailable' | 'request_failed' }>({ key: '', status: 'unavailable' });
+  const [inviteCheckRetry, setInviteCheckRetry] = useState(0);
   const [inviteReopenRequired, setInviteReopenRequired] = useState(() => inviteToken ? false : consumeInviteReopenReminder());
   const [forceSignedOut, setForceSignedOut] = useState(false);
   const [inviteUrl, setInviteUrl] = useState('');
+  const currentUser = session.data?.user;
+  const inviteCheckKey = `${inviteToken ?? ''}:${currentUser?.id ?? ''}:${currentUser?.emailVerified ? 'verified' : 'unverified'}:${inviteCheckRetry}`;
+  const inviteCheckStatus = !inviteToken || forceSignedOut ? 'idle' : !currentUser ? 'checking' : !currentUser.emailVerified ? 'unavailable' : inviteCheckResult.key === inviteCheckKey ? inviteCheckResult.status : 'checking';
+  const inviteConfirmed = inviteConfirmedKey === inviteCheckKey;
   const [profileOwnerId, setProfileOwnerId] = useState('');
   const previousUserId = useRef<string | null>(null);
   const inviteLinkInput = useRef<HTMLInputElement>(null);
@@ -140,14 +145,29 @@ export function PlanningPortal() {
       const token = captureInviteFromFragment();
       if (token) {
         setInviteToken(token);
-        setInviteConfirmed(false);
-        setInviteWrongAccount(false);
+        setInviteConfirmedKey('');
         setInviteReopenRequired(false);
       }
     }
     window.addEventListener('hashchange', resumeInviteFromLink);
     return () => window.removeEventListener('hashchange', resumeInviteFromLink);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const user = currentUser;
+    if (!inviteToken || !user || forceSignedOut) {
+      return () => { active = false; };
+    }
+    if (!user.emailVerified) return () => { active = false; };
+
+    void api<{ eligible: boolean; reason: string | null }>('/api/invitations/check', 'POST', { token: inviteToken })
+      .then((result) => {
+        if (active) setInviteCheckResult({ key: inviteCheckKey, status: result.eligible ? 'eligible' : result.reason === 'email_mismatch' ? 'email_mismatch' : 'unavailable' });
+      })
+      .catch(() => { if (active) setInviteCheckResult({ key: inviteCheckKey, status: 'request_failed' }); });
+    return () => { active = false; };
+  }, [currentUser, forceSignedOut, inviteCheckKey, inviteCheckRetry, inviteToken]);
 
   const reload = useCallback(async (initialDisplayName = '') => {
     const [profileResult, weddingResult] = await Promise.all([
@@ -200,7 +220,7 @@ export function PlanningPortal() {
       const reopeningInvite = Boolean(inviteToken);
       const signOutResult = await auth.signOut();
       if (signOutResult.error) throw signOutResult.error;
-      clearPendingInvite(); setInviteToken(null); setInviteConfirmed(false); setInviteWrongAccount(false);
+      clearPendingInvite(); setInviteToken(null); setInviteConfirmedKey('');
       setInviteUrl(''); setProfile(null); setWeddings([]); setMembers([]); setInvites([]);
       setForceSignedOut(true);
       if (reopeningInvite) { setInviteReopenReminder(); setInviteReopenRequired(true); }
@@ -247,12 +267,12 @@ export function PlanningPortal() {
   }
 
   async function acceptInvite() {
-    if (!inviteToken || !inviteConfirmed) return; setBusy(true); setError('');
-    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); clearInviteReopenReminder(); setInviteReopenRequired(false); setInviteToken(null); setInviteConfirmed(false); await reload(); setNotice('invitationAccepted'); }
+    if (!inviteToken || inviteCheckStatus !== 'eligible' || !inviteConfirmed) return; setBusy(true); setError('');
+    try { await api('/api/invitations/accept', 'POST', { token: inviteToken }); clearPendingInvite(); clearInviteReopenReminder(); setInviteReopenRequired(false); setInviteToken(null); setInviteConfirmedKey(''); await reload(); setNotice('invitationAccepted'); }
     catch (caught) {
       const key = errorKey(caught);
       setError(key === 'email_mismatch' ? '' : key);
-      if (key === 'email_mismatch') setInviteWrongAccount(true);
+      if (key === 'email_mismatch') { setInviteCheckResult({ key: inviteCheckKey, status: 'email_mismatch' }); setInviteConfirmedKey(''); }
     }
     finally { setBusy(false); }
   }
@@ -322,10 +342,13 @@ export function PlanningPortal() {
         <div className="planning-heading"><div><p className="eyebrow">{t('portalWorkspace')}</p><h1>{t('portalTitle')}</h1></div></div>
         {!inviteToken && inviteReopenRequired && <p role="status">{t('inviteReopenAfterSwitch')}</p>}
         {inviteToken && <aside className="invite-banner"><div><strong>{t('pendingInvitationTitle')}</strong><p>{t('pendingInvitationBody')}</p><p><strong>{t('signedInAccount')}</strong> {session.data.user.email}</p>
-          {inviteWrongAccount ? <p role="alert">{t('inviteWrongAccount')}</p> : null}
-          {inviteWrongAccount && <button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('switchAccount')}</button>}
-          {!inviteWrongAccount && <label className="invite-confirm"><input type="checkbox" checked={inviteConfirmed} onChange={(event) => setInviteConfirmed(event.target.checked)} />{t('confirmInviteAccount')}</label>}
-        </div><button className="button button-dark" type="button" onClick={() => void acceptInvite()} disabled={busy || !inviteConfirmed || inviteWrongAccount}>{t('acceptInvitation')}</button></aside>}
+          {inviteCheckStatus === 'checking' && <p role="status">{t('checkingInvitation')}</p>}
+          {inviteCheckStatus === 'email_mismatch' && <p role="alert">{t('inviteWrongAccount')}</p>}
+          {inviteCheckStatus === 'email_mismatch' && <button className="text-button" type="button" onClick={() => void signOut()} disabled={busy}>{t('switchAccount')}</button>}
+          {inviteCheckStatus === 'unavailable' && <p role="alert">{t('inviteUnavailable')}</p>}
+          {inviteCheckStatus === 'request_failed' && <><p role="alert">{t('inviteCheckFailed')}</p><button className="text-button" type="button" onClick={() => setInviteCheckRetry((value) => value + 1)} disabled={busy}>{t('retryInviteCheck')}</button></>}
+          {inviteCheckStatus === 'eligible' && <label className="invite-confirm"><input type="checkbox" checked={inviteConfirmed} onChange={(event) => setInviteConfirmedKey(event.target.checked ? inviteCheckKey : '')} />{t('confirmInviteAccount')}</label>}
+        </div><button className="button button-dark" type="button" onClick={() => void acceptInvite()} disabled={busy || inviteCheckStatus !== 'eligible' || !inviteConfirmed}>{t('acceptInvitation')}</button></aside>}
         {error && <p className="form-error" role="alert">{t(error)}</p>}{notice && <p className="form-success" role="status">{t(notice)}</p>}
         <section className="planning-section profile-editor"><h2>{t('profileSettings')}</h2><form className="invite-form" onSubmit={(event) => void saveProfile(event)}><label>{t('profileName')}<input name="displayName" required maxLength={120} defaultValue={profile?.display_name || session.data.user.name} /></label><button className="button button-dark" type="submit" disabled={busy}>{t('saveSettings')}</button></form></section>
         {weddings.length > 0 && <div className="project-controls">
