@@ -1,7 +1,8 @@
 -- Reproducible Neon/PostgreSQL integration check for the stage #01 policy role.
--- Run only on an isolated Neon child branch. psql can run this as wedlumi_migrator
--- in one session; the final ROLLBACK discards fixtures for psql. Cloud connector
--- runs must use explicit cleanup and an independent follow-up fixture query.
+-- Run only on an isolated Neon child branch. This scenario uses SET LOCAL ROLE;
+-- the current migrator membership cannot switch to wedlumi_app, so cloud tests
+-- must execute per-role statements and use explicit cleanup plus an independent
+-- follow-up fixture query rather than running this whole file as migrator.
 BEGIN;
 
 INSERT INTO neon_auth."user" (id, name, email, "emailVerified") VALUES
