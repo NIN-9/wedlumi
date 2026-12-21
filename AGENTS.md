@@ -40,3 +40,10 @@ Use only these delivery statuses:
 - PR branch previews must use a distinct preview deployment and must not overwrite production.
 - No changes to unrelated Cloudflare projects, DNS records, secrets, or the Livskoll and Framtal repositories.
 - Keep deployment commands and environment assumptions in `DEVELOPMENT_PLAN.md` current.
+
+## Stage #01 auth and data rules
+
+- Keep Neon Auth and every project-data request behind the same-origin Worker. Verify the current Auth session server-side on each protected request; require verified email for project access.
+- Keep the Auth SDK version pinned while the Worker server toolkit is beta. Re-check upstream compatibility and cookies before upgrades.
+- Use only a dedicated `NOBYPASSRLS` runtime database role. Bind server-verified identity with a transaction-local setting in the same transaction as the protected query. Do not expose credentials to the browser or store them in repository files.
+- Preview and production require distinct Auth/database endpoints and secrets. Never test with real wedding details. Do not merge until the documented multi-account, negative-access and account-lifecycle acceptance cases pass.
