@@ -68,3 +68,5 @@ No database workflow or secret was created. GitHub-hosted minutes for public rep
 - `[MANUAL PRODUCT]` owner-observed browser behavior, including OTP/password handling and invitation e-mail.
 
 Do not treat one evidence class as a substitute for another. Keep stage #01 `BLOCKED` until every technical acceptance gate, including authenticated API/session and Worker CPU, has evidence.
+
+After the security review, docs-only PR head `ffbdf70` passed CI run `50765948599`. Cloudflare Preview deployment #36 matches the head; anonymous HTTP checks returned 200 for `/` and no-session `/api/auth/get-session`, and 401 for `/api/profile` and `/api/weddings`. These are anonymous/runtime checks only. The active Preview remains on parent Auth/DB bindings and no invite preflight with a real session has been run.
